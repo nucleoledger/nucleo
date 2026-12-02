@@ -81,6 +81,12 @@ sobre él cubre a todos, y verificarla son dos comandos en vez de doce.
 
 ### Antes del tag
 
+- [ ] **El CI (`ci.yml`) en verde sobre ese mismo commit de `main`**:
+      `gh run list --workflow ci.yml --branch main --commit "$(git rev-parse HEAD)"` dice
+      `completed success`. Desde el Sprint 45 `ci.yml` no corre en los tags —correría en
+      paralelo a `release.yml` y `publish-npm.yml` sin bloquearlos—, así que esta casilla es
+      la que pone el CI completo (los tres sistemas, el fuzz, el diferencial, los workflows)
+      delante del release.
 - [ ] `go test ./... -race` en verde.
 - [ ] `go test -tags testhooks ./... -race` en verde.
 - [ ] `./scripts/lint.sh` sin issues: es el lint del CI, con su versión y su Go (abajo,

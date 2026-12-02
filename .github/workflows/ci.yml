@@ -1,11 +1,14 @@
 name: ci
-# push solo a main y a los tags; las demás ramas, por su pull_request. Con `on: [push,
-# pull_request]` cada push de Dependabot a su rama lanzaba dos runs idénticos (#116 y #117).
-# `v*` ya incluye `vsdk-*`; va escrito para que se lea qué tags lo disparan.
+# push solo a main; las demás ramas, por su pull_request. Con `on: [push, pull_request]`
+# cada push de Dependabot a su rama lanzaba dos runs idénticos (#116 y #117).
+#
+# Sin tags (Sprint 45): el CI en un tag no protege nada. Corre en paralelo a release.yml y
+# publish-npm.yml y no los bloquea; el ritual de RELEASING exige el CI en verde sobre ese
+# mismo commit ANTES de etiquetar, y release.yml ejecuta sus propios tests. Y sin tags,
+# zizmor no ve aquí un workflow de release ni hace falta excepción de cache-poisoning.
 on:
   push:
     branches: [main]
-    tags: ['v*', 'vsdk-*']
   pull_request:
 
 # Lo mínimo, para todos los jobs: leer el código. El CI no publica, no comenta, no
