@@ -67,8 +67,13 @@ y zizmor; el release en seco en el CI (`release-snapshot.yml`); Dependabot seman
 sin runs duplicados; la PR #4 de Go fusionada, con el ensayo de actualización desde
 v0.5.0-alpha en verde; las de npm de la PR #5 aplicadas a mano, cada una verificada —el bundle
 de `web/verify` con dos líneas equivalentes, y el `dist/` del SDK idéntico byte a byte con
-TypeScript 7—. Lo siguiente es **ADR-036, la huella de la política** (`TODO.md`). Cuando el dev
-lo decida, el `Sealer` de PHP envuelve `void`.
+TypeScript 7—.
+
+**ADR-036, la huella de la política, PROPUESTA** (Sprint 45): un valor de 64 cifras que emisor y
+contraparte comparan en vez de la política entera, para que el «medio autenticado» de PROTOCOL
+§3.1 sea operable; PROTOCOL §3.4 propuesta, sin cambio de cable. Y `ci.yml`, sin tags. Lo
+siguiente es **la aceptación del dev** —con las tres preguntas de la ADR—, luego los vectores y
+la implementación. Cuando el dev lo decida, el `Sealer` de PHP envuelve `void`.
 
 El detalle de lo hecho entre `v0.1.0-alpha` y aquí —Sprints 7 a 14: seis rondas
 adversariales (la revisión del 2026-09-10, las tres auditorías del 2026-09-12 y las revisiones

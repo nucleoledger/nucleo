@@ -456,6 +456,9 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
       ensayo v0.5.0-alpha → HEAD en verde (sqlite 1.62); en lugar de la PR #5: jsdom 31.0.1
       y mermaid 12.3.0, vitest 5.1.1, esbuild 0.28.2 con el bundle regenerado (dos `s;`,
       equivalentes) y TypeScript 7.0.2 (`dist/` idéntico byte a byte al de 5.7.3)
+- [x] **`ci.yml` sin tags** (Sprint 45): el CI en un tag no bloquea el release; RELEASING
+      exige ahora, en «Antes del tag», el CI en verde sobre ese commit. Fuera la excepción de
+      cache-poisoning de `zizmor.yml`: queda solo la de adhoc-packages
 - [ ] **El override `vite: ^7` de `sdk/ts`**: existía porque vite 8 pide esbuild ≥ 0.27 y el
       bundle iba con 0.25.0. Con esbuild 0.28.2 ya no hace falta por eso; pasar el runner de
       tests a vite 8 es una decisión aparte (`sdk/ts/README.md`)
@@ -498,8 +501,16 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
       §3.1 lo aclara. Ningún recibo completo era maleable en v0.5.0-alpha: comprobado con los
       verificadores de antes del arreglo y con el de Go de v0.4.0-alpha
 - [ ] **Huella SHA-256 de la política (JCS)** en `sync` y en `verify-receipt`, para cotejarla
-      con la del contrato: operativiza L21 sin tocar el protocolo. **Lo siguiente** (tras el
-      Sprint 44), con su ADR-036 antes que código
+      con la del contrato: operativiza L21 sin tocar ningún formato de cable. ADR-036 antes que
+      código
+  - [x] Sprint 45: ADR-036 **PROPUESTA** (2026-12-02): SHA-256 con la etiqueta
+        `nucleoledger.com/policy-fingerprint@v1` sobre la JCS de la política leída por el
+        parser estricto; 64 cifras en 8×8 y sin forma corta; `nucleo policy fingerprint` y
+        `policy canonical`, `sync`, `verify-receipt`, TS, PHP y la página; el plan de vectores.
+        PROTOCOL §3.4 propuesta (no normativa); la fila de §3.2 de GARANTIAS remite a ella
+  - [ ] La aceptación del dev, con las tres preguntas de la ADR (dónde va en un contrato, si la
+        página guarda una huella esperada, si `reconcile` la imprime); después, los vectores en
+        `testdata/vectors/policy-fingerprint/` (con permiso) y la implementación
 - [ ] **El Sealer PHP rechaza rutas relativas del binario**
 
 ## Después del release de v0.4.0-alpha
