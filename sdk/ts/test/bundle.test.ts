@@ -320,3 +320,83 @@ describe("el dictamen de la página", () => {
     expect(html.split('"  (firmado por el emisor)"').length - 1).toBe(0);
   });
 });
+
+// La huella de la política en la página (ADR-036, aceptación 2): junto al veredicto, también
+// si el recibo no vale; el campo «huella esperada», que se rellena desde #huella=; «coincide»
+// / «NO coincide»; y el límite escrito. La lógica vive en dictamen.js y se ejecuta aquí sobre
+// veredictos reales del bundle.
+describe("la huella de la política en la página", () => {
+  const dictamenPath = join(here, "..", "..", "..", "web", "verify", "dictamen.js");
+  const sandbox: Record<string, unknown> = {};
+  sandbox["window"] = sandbox;
+  runInNewContext(readFileSync(dictamenPath, "utf8"), sandbox, { filename: "dictamen.js" });
+  type Huella = { estado: string; clase: string; titulo: string; detalle: string } | null;
+  const huellaDe = sandbox["NUCLEO_HUELLA"] as (r: unknown, esperada: string) => Huella;
+  const motivo = sandbox["NUCLEO_MOTIVO"] as (x: string) => string;
+  const api = loadBundle();
+  const verify = api["verifyReceipt"] as (r: string, p: unknown, o?: unknown) => Promise<{ valid: boolean; policyFingerprint: string | null; reasons: string[] }>;
+  const v = readJSON<Vector>("receipt", "valido-1-cosignature.json");
+  const pol = {
+    origin: v.policy.origin, logKey: v.policy.log_key, signerKey: v.policy.signer_key,
+    witnesses: v.policy.witnesses, quorum: v.policy.quorum,
+  };
+  // Calculada fuera del código con la receta de ADR-036 (python3 y sha256sum).
+  const H = "78f7432a5e649461bfbd22295d63d36a9d71e0289560addd3fb80f0271a40528";
+  const AGRUPADA = "78f7432a 5e649461 bfbd2229 5d63d36a 9d71e028 9560addd 3fb80f02 71a40528";
+
+  it("la página tiene el campo, lo rellena desde #huella= y no guarda nada", () => {
+    const html = readFileSync(htmlPath, "utf8");
+    expect(html).toContain('id="huella-esperada"');
+    expect(html).toContain("huella=([^&]*)/.exec(location.hash)");
+    expect(html).toContain("window.NUCLEO_HUELLA(r, esperada)");
+    expect(html).toContain("window.NUCLEO_MOTIVO(x)");
+    expect(html).toContain("expectedPolicyFingerprint: esperada");
+    expect(html).toContain("NucleoVerify.normalizeFingerprint(huellaEsperada.value)");
+    expect(html).not.toContain("localStorage");
+    expect(html).not.toContain("sessionStorage");
+  });
+
+  it("el límite está escrito: una página manipulada puede mentir", () => {
+    const html = readFileSync(htmlPath, "utf8");
+    expect(html).toContain("una página manipulada puede decir «coincide» sin que sea cierto");
+    expect(html).toContain("nucleo verify-receipt --expect-fingerprint");
+  });
+
+  it("sin huella esperada, la enseña agrupada para compararla con el contrato", async () => {
+    const r = await verify(v.receipt, pol);
+    expect(r.policyFingerprint).toBe(H);
+    const h = huellaDe(r, "")!;
+    expect(h.estado).toBe("sin-esperada");
+    expect(h.titulo).toBe("Verificado con la política de huella " + AGRUPADA);
+    expect(h.detalle).toContain("contrato");
+  });
+
+  it("con la huella esperada igual, «coincide»", async () => {
+    const r = await verify(v.receipt, pol, { expectedPolicyFingerprint: H });
+    expect(r.valid).toBe(true);
+    const h = huellaDe(r, H)!;
+    expect(h.estado).toBe("coincide");
+    expect(h.titulo).toContain("coincide con la esperada");
+  });
+
+  it("con otra, «NO coincide», el recibo no vale y el motivo se lee como frase", async () => {
+    const otra = "0".repeat(64);
+    const r = await verify(v.receipt, pol, { expectedPolicyFingerprint: otra });
+    expect(r.valid).toBe(false);
+    const h = huellaDe(r, otra)!;
+    expect(h.estado).toBe("no-coincide");
+    expect(h.titulo).toContain("NO coincide");
+    expect(h.detalle).toContain(AGRUPADA);
+    expect(r.reasons[0]).toBe("policy_fingerprint_mismatch");
+    expect(motivo(r.reasons[0]!)).toBe("La política no es la de tu contrato: su huella no es la esperada.");
+    expect(motivo("otra cosa")).toBe("otra cosa");
+  });
+
+  it("también con un recibo que no vale, y sin bloque si la política no es válida", async () => {
+    const rota = await verify(v.receipt, { ...pol, logKey: "22".repeat(32) });
+    expect(rota.valid).toBe(false);
+    expect(huellaDe(rota, "")!.titulo).toMatch(/^Comprobado con la política de huella /);
+    const invalida = await verify(v.receipt, { ...pol, quorum: 0 });
+    expect(huellaDe(invalida, "")).toBeNull();
+  });
+});

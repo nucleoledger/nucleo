@@ -67,6 +67,22 @@
   .legal strong { display: block; margin-bottom: .2rem; letter-spacing: .02em; }
   ul.razones { margin: .6rem 0 0; padding-left: 1.2rem; }
   ul.razones li { margin: .25rem 0; color: var(--mal); }
+  .esperada { margin: 1.1rem 0 0; }
+  .esperada input {
+    width: 100%; padding: .55rem .7rem; border: 1px solid var(--borde); border-radius: 6px;
+    background: #fff; color: inherit; font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .esperada .hint { margin: .3rem 0 0; }
+  /* La huella de la política junto al veredicto (ADR-036). «Coincide» y «NO coincide» van en
+     grande: es lo que la contraparte tiene que ver sin buscarlo. */
+  .huella { margin: 0 0 1rem; padding: .75rem .9rem; border-radius: 6px; border: 1px solid var(--borde); background: #f6f5f1; }
+  .huella p { margin: .15rem 0; }
+  .huella .huella-titulo { font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+  .huella.ok { border: 2px solid var(--ok); background: #eef7f1; }
+  .huella.ok .huella-titulo { color: var(--ok); font-size: 1.15rem; font-family: inherit; }
+  .huella.mal { border: 2px solid var(--mal); background: #fbeeee; }
+  .huella.mal .huella-titulo { color: var(--mal); font-size: 1.15rem; font-family: inherit; }
+  .huella .limite { color: var(--tenue); font-size: .85rem; margin-top: .45rem; }
   footer { margin-top: 2.5rem; color: var(--tenue); font-size: .85rem; }
   code { background: #f0efe9; padding: .05rem .3rem; border-radius: 3px; }
 </style>
@@ -94,6 +110,18 @@
     </div>
   </div>
 
+  <div class="esperada">
+    <label for="huella-esperada">Huella esperada
+      <span class="hint">— la del anexo de tu contrato, firmado por el emisor (opcional)</span>
+    </label>
+    <input id="huella-esperada" type="text" spellcheck="false" autocomplete="off"
+           placeholder="9c2dbd81 5a5c2a1a efbd5d22 db3f81c9 282e7d0d de32c90c 664ea4b2 c5a4463a">
+    <p class="hint">
+      Se rellena sola si abres esta página con <code>#huella=…</code> al final del enlace:
+      guarda ese enlace en tus marcadores una vez. Esta página no guarda nada en el navegador.
+    </p>
+  </div>
+
   <div class="acciones">
     <button id="verificar">Verificar</button>
     <button id="ejemplo" class="sec">Cargar el ejemplo</button>
@@ -118,6 +146,15 @@
       firma, o trae una línea de esa clave que no mide 2420 bytes; la razón lo dice. Esta
       página nunca la da por verificada.
     </p>
+    <p id="limite-huella">
+      <strong>La huella de la política</strong> (ADR-036) es un valor de 64 cifras que el emisor
+      pone en el anexo del contrato, firmado con su firma electrónica: si la de la política que
+      usas no es esa, la política no es la suya. Esta página solo puede comparar lo que le das, y
+      <strong>una página manipulada puede decir «coincide» sin que sea cierto</strong>: para eso,
+      usa una copia de esta página guardada en tu disco, o verifica con la CLI
+      (<code>nucleo verify-receipt --expect-fingerprint</code>) o con el SDK
+      (<code>expectedPolicyFingerprint</code>).
+    </p>
     <p>
       Necesita un navegador con Ed25519 en WebCrypto (Chrome&nbsp;137+,
       Safari&nbsp;17+, Firefox&nbsp;130+) y, si la abres desde un servidor, que
@@ -136,6 +173,21 @@
   // 10 MB: un recibo son kilobytes, así que esto solo frena equivocaciones.
   const MAX_ARCHIVO = 10 * 1024 * 1024;
   const recibo = $("recibo"), politica = $("politica"), salida = $("salida");
+  const huellaEsperada = $("huella-esperada");
+
+  // La huella esperada puede venir en el enlace: #huella=<hex>. La contraparte guarda ese
+  // enlace en sus marcadores una vez y la página la rellena sola, sin guardar nada.
+  function huellaDelEnlace() {
+    const m = /(?:^#|&)huella=([^&]*)/.exec(location.hash);
+    if (!m) return;
+    try {
+      huellaEsperada.value = decodeURIComponent(m[1]);
+    } catch {
+      huellaEsperada.value = m[1];
+    }
+  }
+  huellaDelEnlace();
+  window.addEventListener("hashchange", huellaDelEnlace);
 
   // Arrastrar y soltar sobre cualquiera de los dos campos.
   for (const el of [recibo, politica]) {
@@ -175,15 +227,25 @@
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
 
-  function render(r) {
+  function render(r, esperada) {
     const ok = r.valid;
     // Las filas viven en dictamen.js, con su regla y su test: con veredicto
     // negativo, ningún ✔ sin calificar.
     const filas = window.NUCLEO_DICTAMEN(r);
+    // La huella de la política, también si el recibo no vale (ADR-036).
+    const hu = window.NUCLEO_HUELLA(r, esperada);
+    const bloqueHuella = hu
+      ? `<div class="huella ${hu.clase}" data-estado="${hu.estado}">
+           <p class="huella-titulo">${escapa(hu.titulo)}</p>
+           <p>${escapa(hu.detalle)}</p>
+           ${esperada ? '<p class="limite">Una página manipulada puede decir «coincide» sin que sea cierto: para eso, una copia guardada en tu disco, o la CLI o el SDK.</p>' : ""}
+         </div>`
+      : "";
 
     salida.innerHTML = `
       <div class="tarjeta">
         <p class="veredicto ${ok ? "ok" : "mal"}">${ok ? "✔ Recibo válido" : "✘ Recibo NO válido"}</p>
+        ${bloqueHuella}
         <dl>${filas.map(([k, v]) => `<dt>${escapa(k)}</dt><dd>${escapa(v)}</dd>`).join("")}</dl>
         <div class="relojes">
           <p><span class="etiqueta">Tiempo declarado:</span> ${escapa(r.declaredTime ?? "—")}
@@ -197,7 +259,7 @@
         ${
           ok
             ? '<p class="nota">Este recibo demuestra que el contenido con ese hash estaba en el log. No demuestra que el contenido diga la verdad: eso es otra cosa.</p>'
-            : `<ul class="razones">${r.reasons.map((x) => `<li>${escapa(x)}</li>`).join("")}</ul>`
+            : `<ul class="razones">${r.reasons.map((x) => `<li>${escapa(window.NUCLEO_MOTIVO(x))}</li>`).join("")}</ul>`
         }
         ${AVISO_LEGAL}
       </div>`;
@@ -216,8 +278,20 @@
       salida.innerHTML = `<div class="tarjeta"><p class="veredicto mal">✘ La política no es válida</p><p>${escapa(e.message)}</p></div>`;
       return;
     }
+    // La huella esperada, normalizada como dice PROTOCOL §3.4: mal escrita es un error de quien
+    // la teclea, no un «NO coincide».
+    let esperada = "";
+    if (huellaEsperada.value.trim() !== "") {
+      try {
+        esperada = NucleoVerify.normalizeFingerprint(huellaEsperada.value);
+      } catch (e) {
+        salida.innerHTML = `<div class="tarjeta"><p class="veredicto mal">✘ La huella esperada no es una huella</p><p>${escapa(e.message)}. Son 64 cifras hexadecimales; se admiten espacios y saltos de línea entre ellas.</p></div>`;
+        return;
+      }
+    }
     try {
-      render(await NucleoVerify.verifyReceipt(recibo.value, pol));
+      const opciones = esperada ? { expectedPolicyFingerprint: esperada } : {};
+      render(await NucleoVerify.verifyReceipt(recibo.value, pol, opciones), esperada);
     } catch (e) {
       salida.innerHTML = `<div class="tarjeta"><p class="veredicto mal">✘ Error inesperado</p><p>${escapa(e.message)}</p></div>`;
     }

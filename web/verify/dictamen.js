@@ -53,3 +53,45 @@ window.NUCLEO_DICTAMEN = function (r) {
   }
   return filas;
 };
+
+// La huella de la política (ADR-036, PROTOCOL 0.10-draft §3.4), junto al veredicto. Sin huella
+// esperada, la página la enseña agrupada para que se compare con la del contrato; con una,
+// dice «coincide» o «NO coincide», bien visible. Devuelve null si la política no tenía huella
+// (no era válida). esperada ya viene normalizada (64 cifras) o vacía.
+window.NUCLEO_HUELLA = function (r, esperada) {
+  const h = r.policyFingerprint;
+  if (!h) return null;
+  const agrupada = (x) => x.match(/.{8}/g).join(" ");
+  if (!esperada) {
+    return {
+      estado: "sin-esperada",
+      clase: "info",
+      titulo: (r.valid ? "Verificado con la política de huella " : "Comprobado con la política de huella ") + agrupada(h),
+      detalle: "Compárala con la de tu contrato: la del anexo firmado por el emisor. Si no coinciden, esta no es su política.",
+    };
+  }
+  if (h === esperada) {
+    return {
+      estado: "coincide",
+      clase: "ok",
+      titulo: "✔ La huella de la política coincide con la esperada",
+      detalle: agrupada(h),
+    };
+  }
+  return {
+    estado: "no-coincide",
+    clase: "mal",
+    titulo: "✘ La huella de la política NO coincide con la esperada",
+    detalle: "esta política: " + agrupada(h) + " · esperada: " + agrupada(esperada) +
+      ". No es la política de tu contrato: pide al emisor la que corresponde al anexo firmado.",
+  };
+};
+
+// NUCLEO_MOTIVO traduce los motivos que son un literal fijo para máquinas a una frase. El de la
+// huella es el mismo en la CLI, TypeScript y PHP (policy_fingerprint_mismatch).
+window.NUCLEO_MOTIVO = function (x) {
+  if (x === "policy_fingerprint_mismatch") {
+    return "La política no es la de tu contrato: su huella no es la esperada.";
+  }
+  return x;
+};
