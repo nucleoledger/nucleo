@@ -69,11 +69,14 @@ v0.5.0-alpha en verde; las de npm de la PR #5 aplicadas a mano, cada una verific
 de `web/verify` con dos líneas equivalentes, y el `dist/` del SDK idéntico byte a byte con
 TypeScript 7—.
 
-**ADR-036, la huella de la política, PROPUESTA** (Sprint 45): un valor de 64 cifras que emisor y
-contraparte comparan en vez de la política entera, para que el «medio autenticado» de PROTOCOL
-§3.1 sea operable; PROTOCOL §3.4 propuesta, sin cambio de cable. Y `ci.yml`, sin tags. Lo
-siguiente es **la aceptación del dev** —con las tres preguntas de la ADR—, luego los vectores y
-la implementación. Cuando el dev lo decida, el `Sealer` de PHP envuelve `void`.
+**ADR-036, la huella de la política** (Sprint 45, propuesta; Sprint 46, **ACEPTADA** el
+2026-12-02): un valor de 64 cifras que emisor y contraparte comparan en vez de la política
+entera, en un anexo firmado con la firma electrónica del emisor, para que el «medio autenticado»
+de PROTOCOL §3.1 sea operable; y la huella esperada en la verificación. PROTOCOL 0.10-draft, §3.4
+normativa y pendiente de implementación, sin cambio de cable. Y `ci.yml`, sin tags. Lo siguiente
+es **el Sprint 47, la implementación** (Go, TS, PHP, la página, el diferencial, OPERACION y el
+TUTORIAL), que deja lista la v0.7.0-alpha. Cuando el dev lo decida, el `Sealer` de PHP envuelve
+`void`.
 
 El detalle de lo hecho entre `v0.1.0-alpha` y aquí —Sprints 7 a 14: seis rondas
 adversariales (la revisión del 2026-09-10, las tres auditorías del 2026-09-12 y las revisiones

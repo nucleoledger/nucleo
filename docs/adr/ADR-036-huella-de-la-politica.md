@@ -1,7 +1,8 @@
 # ADR-036-huella-de-la-politica
 
-**Estado:** PROPUESTA el 2026-12-02 (Sprint 45), sin código ni vectores; las preguntas para el
-dev, al final · **Fecha:** 2026-12-02 · **Fuentes:**
+**Estado:** ACEPTADA el 2026-12-02 por el dev (Sprint 46), con las decisiones de «Aceptación», al
+final; vectores en `testdata/vectors/policy-fingerprint/`, sin implementar. Propuesta el
+2026-12-02 (Sprint 45) · **Fecha:** 2026-12-02 · **Fuentes:**
 - PROTOCOL 0.9-draft §3.1 («the policy has to arrive authenticated by some other means») y
   §3.2 (la política como formato de cable);
 - `docs/GARANTIAS.md`: L21 y la fila sin número de §3.2 («La política tiene que llegar por un
@@ -151,8 +152,12 @@ separados por un espacio:
 9c2dbd81 5a5c2a1a efbd5d22 db3f81c9 282e7d0d de32c90c 664ea4b2 c5a4463a
 ```
 
-En `--json` y en los SDK va seguida, 64 caracteres sin espacios. Quien compare una huella
-tecleada puede quitar los espacios antes; nunca mayúsculas por minúsculas sin decirlo.
+En `--json` y en los SDK va seguida, 64 caracteres sin espacios, siempre en minúsculas.
+
+**Una huella tecleada se normaliza antes de compararla** (aceptación, decisión 2): se quitan los
+espacios, se pasa a minúsculas y tiene que quedar exactamente en 64 cifras `[0-9a-f]`; cualquier
+otra cosa —63 o 65 cifras, un carácter que no es hexadecimal— es un error de uso, no un «no
+coincide». Las minúsculas son cómo se **muestra**; el valor es el mismo con mayúsculas.
 
 **No se ofrece una forma corta como sustituto**, ni de 16 cifras ni de 32:
 - 16 cifras hex son **64 bits**. Fabricar una política distinta cuya huella empiece por esos 64
@@ -196,24 +201,35 @@ miembros, y es **otra** política, con otra huella. `sync` tiene que decir las d
 | `nucleo policy fingerprint --policy-file P [--json]` | **orden nueva**, sin ledger, sin passphrase y sin red, como `verify-receipt`: la huella agrupada, o el error de siempre de una política inválida (código 1) | `policy_fingerprint` |
 | `nucleo policy canonical --policy-file P` | **orden nueva**: los bytes de `JCS(política)` tal cual, sin salto de línea, para la receta de la decisión 2 y para ver qué se resume | — |
 | `nucleo sync` | la huella de la política que **propone** (el miembro `policy`), junto a ella; con `--policy-file` y una propuesta distinta del fichero, también la del fichero, y una línea que diga que son distintas porque la propuesta añade miembros | `policy_fingerprint` y, solo entonces, `policy_file_fingerprint` (aditivos) |
-| `nucleo verify-receipt` | la huella de la política con la que verificó, **valga o no el recibo** | `policyFingerprint` (aditivo; los nombres de esta orden son los del resultado de los SDK, CLI-JSON) |
-| TypeScript | `policyFingerprint(text: string): Promise<string>` —asíncrona porque el SHA-256 es el de WebCrypto, como el resto del SDK—, y `policyFingerprint` en el resultado de `verifyReceipt` (`null` si la política no es válida) | `policyFingerprint` |
-| PHP | `Policy::fingerprint(string $text): string` y `policyFingerprint` en el resultado de `Verifier` | `policyFingerprint` |
-| la página (`web/verify/`) | junto al veredicto: «Verificado con la política de huella `9c2dbd81 …`: compárala con la de tu contrato.» También cuando el recibo no vale | — |
+| `nucleo verify-receipt` | la huella de la política con la que verificó, **valga o no el recibo**. Con `--expect-fingerprint H` (normalizada, decisión 3; mal formada, código 1), si no coincide el recibo **no vale**: código 2, con el motivo `policy_fingerprint_mismatch` | `policyFingerprint` (aditivo; los nombres de esta orden son los del resultado de los SDK, CLI-JSON) |
+| `nucleo reconcile` | la huella de la política con la que reconcilió, en `--json` y en una línea de texto; sin `--expect-fingerprint` por ahora | `policy_fingerprint` (aditivo) |
+| TypeScript | `policyFingerprint(text: string): Promise<string>` —asíncrona porque el SHA-256 es el de WebCrypto, como el resto del SDK—; `policyFingerprint` en el resultado de `verifyReceipt` (`null` si la política no es válida); y la opción `expectedPolicyFingerprint`, que si no coincide da el recibo por no válido con el motivo `policy_fingerprint_mismatch` | `policyFingerprint` |
+| PHP | `Policy::fingerprint(string $text): string`; `policyFingerprint` en el resultado de `Verifier`; la misma opción `expectedPolicyFingerprint` con el mismo motivo | `policyFingerprint` |
+| la página (`web/verify/`) | junto al veredicto: «Verificado con la política de huella `9c2dbd81 …`: compárala con la de tu contrato.» También cuando el recibo no vale. Y un campo **«huella esperada»**, que también se rellena desde el fragmento `#huella=<hex>` del enlace: «coincide» / «NO coincide» bien visible. Sin `localStorage`: no guarda nada | — |
 
-- **La función recibe el texto**, no un objeto: la huella es de lo que pasa el parser estricto, y
-  un objeto de `JSON.parse` ya perdió los repetidos y los escapes. En cambio `verifyReceipt(recibo,
-  política)` (TS) y `Verifier::verify` (PHP) reciben la política ya leída, así que el
-  `policyFingerprint` de su resultado es la JCS **de esa política leída**: coincide con
-  `policyFingerprint(texto)` cuando la política salió de `parsePolicyText(texto)` /
-  `Policy::fromText($texto)` (un vector lo fija); si salió de `validatePolicy(objeto)` o
-  `Policy::fromArray`, es la huella del objeto, que no puede responder por un texto que nadie vio.
+- **La huella sale siempre de la JCS del árbol JSON que validó el lector estricto**, guardada al
+  leer la política (aceptación, decisión 4), en los tres verificadores; **nunca** de volver a
+  serializar el modelo interno —claves ya decodificadas, testigos parseados—, donde cualquier
+  diferencia entre implementaciones daría huellas distintas. `parsePolicyText(texto)` /
+  `Policy::fromText($texto)` / `internal/policy` guardan esa JCS junto a la política leída, y
+  `verifyReceipt(recibo, política)` y `Verifier::verify` la toman de ahí. Una política que entra
+  como objeto (`validatePolicy(objeto)`, `Policy::fromArray`) toma la JCS del árbol recibido, una
+  vez validado: un objeto ya perdió los repetidos y los escapes, así que su huella responde por
+  ese árbol, no por un texto que nadie vio. La política que **propone** `sync` la construye Núcleo:
+  su huella es la del documento que imprime, pasado por el mismo lector estricto.
 - **Los campos de `--json` son aditivos** (CLI-JSON: el consumidor ignora lo que no conoce).
   Ninguno de los vectores de `testdata/vectors/cli-json/` es de `sync` ni de `verify-receipt`, así
   que no cambia ninguno. Los resultados de los SDK ganan un campo; el contrato
   (`sdk/ts/test/contract.test.ts`) se amplía con él.
-- **No se añade a `reconcile`** en esta ADR, aunque también lee una política (la `erasureKey`
-  decide qué supresiones cuentan, L21): queda como pregunta 3.
+- **`reconcile` también la imprime** (aceptación, decisión 3): quien reconcilia —el emisor o un
+  auditor— usa la política para decidir qué supresiones cuentan (L21).
+- **El motivo `policy_fingerprint_mismatch`** es el mismo en la CLI, TS y PHP. Comparar la huella
+  es parte de verificar: con una huella esperada que no coincide, el recibo no vale, aunque todas
+  sus firmas verifiquen con la política recibida.
+- **Límite de la página, escrito:** si el atacante controla la propia página, puede hacer que diga
+  «coincide». La huella protege contra el cambio de la **política**, no contra una página
+  manipulada; contra eso, la página guardada en disco, o la verificación por CLI o SDK con la
+  huella fijada en su configuración.
 
 **Descartado:**
 - *Solo la orden nueva, sin tocar `sync` ni `verify-receipt`.* La huella hay que verla donde se
@@ -245,7 +261,7 @@ prefijo como sustituto. No cambia ningún byte de ningún bloque, hoja, checkpoi
 política: es un valor **derivado**. Toda política y todo recibo válidos en 0.9-draft lo siguen
 siendo y significan lo mismo.
 
-- **Versión recomendada: 0.10-draft al aceptarse.** Añade obligaciones nuevas (un verificador que
+- **Versión: 0.10-draft** (aceptación, decisión 5). Añade obligaciones nuevas (un verificador que
   muestre una huella MUST calcularla así y MUST NOT mostrarla de una política inválida), y que
   tenga nombre deja decir «implementa la huella» con una versión. *Alternativa:* quedarse en
   0.9-draft con una enmienda fechada, como la aclaración de base64 de §3.1 (2026-11-24); se
@@ -266,10 +282,10 @@ una JCS **independiente** —la del script de la decisión 2, en python3— y el
 1. **Una por cada política válida** de `testdata/vectors/policy/` (22 hoy), con su huella. Los
    vectores de política existentes no se tocan.
 2. **Invariancia**, la misma huella con otros bytes: las seis de `valida-minima` de arriba y
-   `valida-retirada-una`/`valida-retirada-sangrada`; y nuevas: un `origin` con `a` por `a`,
+   `valida-retirada-una`/`valida-retirada-sangrada`; y nuevas: un `origin` con `\u0061` por `a`,
    `\/` por `/`, un nombre de testigo con un escape de un carácter fuera del BMP, y **dos testigos
    cuyo orden por unidades UTF-16 difiere del orden por punto de código** (U+1F600 y U+FF61: en
-   UTF-16, `\ud83d…` va antes que `｡`). Ese último caza una JCS que ordena como Python por
+   UTF-16, `\ud83d…` va antes que `\uff61`). Ese último caza una JCS que ordena como Python por
    defecto.
 3. **Un miembro cambiado, otra huella**: `quorum` 1 → 2 (`valida-dos-testigos-quorum-1` y `-2`
    ya lo son), un nombre de testigo, un testigo más, `signerKey` presente frente a ausente,
@@ -283,7 +299,9 @@ una JCS **independiente** —la del script de la decisión 2, en python3— y el
    aceptan, y tiene que ser la de Go byte a byte. Y el de recibos, que `policyFingerprint` del
    resultado coincida en los tres.
 
-### 9. Preguntas para el dev
+### 9. Preguntas para el dev (respondidas el 2026-12-02: ver «Aceptación»)
+
+Se dejan como se plantearon; las respuestas cambiaron la 2 (sin `localStorage`).
 
 1. **¿Dónde la pondría un contrato real?** En un anexo firmado del contrato de servicio, en la
    firma de los correos del emisor, impresa en la factura o en su RIDE, o publicada en su web
@@ -309,10 +327,45 @@ una JCS **independiente** —la del script de la decisión 2, en python3— y el
 - Dos órdenes nuevas en la CLI y un campo aditivo en `sync`, `verify-receipt` y los resultados de
   los SDK: el próximo SDK es una versión menor.
 - OPERACION explica el procedimiento de la decisión 4; el TUTORIAL, dónde mirar la huella.
-- Una sección nueva en PROTOCOL (§3.4) y, si se acepta la recomendación, 0.10-draft.
+- Una sección nueva en PROTOCOL (§3.4) y 0.10-draft (aceptación, decisión 5).
+- Una opción nueva en la verificación —`--expect-fingerprint`, `expectedPolicyFingerprint`— con su
+  motivo, `policy_fingerprint_mismatch`; y `policy_fingerprint` en `reconcile`.
 
 ## Lo que NO resuelve
 
 - El canal autenticado (decisión 6).
 - Una política que el emisor cambia sin avisar: la contraparte la verá con otra huella —que es el
-  aviso—, pero si no compara, no se entera. La pregunta 2 es la forma de que compare sola.
+  aviso—, pero si no compara, no se entera. La huella esperada (aceptación, decisión 2) es la
+  forma de que compare sola.
+- Una página de verificación manipulada (decisión 5, el límite de la página).
+
+## Aceptación
+
+ACEPTADA el 2026-12-02 por el dev (Sprint 46), con estas decisiones. Las decisiones 1 a 8 de
+arriba quedan como se escribieron salvo donde estas las cambian; la 5 ya está ajustada.
+
+1. **Canal principal: un anexo del contrato firmado con la firma electrónica del emisor**, el
+   mismo certificado `.p12` con el que firma sus comprobantes para el SRI. Todo emisor de
+   facturas electrónicas en Ecuador ya tiene uno, tiene validez legal y no depende de nadie más:
+   es el canal autenticado que pide PROTOCOL §3.1, y ya existe. La web, la firma del correo o el
+   RIDE son **solo ayuda**: los controla el mismo emisor que entrega la política, así que no
+   autentican nada. OPERACION lo explica al implementarse.
+2. **Huella esperada.**
+   - **Página:** un campo «huella esperada», que también se rellena desde el fragmento
+     `#huella=<hex>` —la contraparte guarda ese enlace una vez—; sin `localStorage`; «coincide» /
+     «NO coincide» bien visible. No se guarda nada, funciona con la página guardada en disco y no
+     hay duda de qué pasa si alguien cambia lo almacenado. **Límite escrito:** si el atacante
+     controla la página, puede mentir; contra eso, la página guardada en disco o la CLI/SDK.
+   - **CLI:** `verify-receipt --expect-fingerprint H` → código 2 si no coincide.
+   - **SDK:** la opción `expectedPolicyFingerprint` en la verificación de TS y PHP. Es lo que
+     protege a un ERP: fija en su configuración la huella del contrato y, si alguien le cambia la
+     política, deja de verificar.
+   - **El mismo motivo de rechazo en los tres:** `policy_fingerprint_mismatch`.
+   - **Normalización de lo tecleado:** quitar espacios, pasar a minúsculas y exigir exactamente 64
+     cifras hexadecimales; si no, error de uso.
+3. **`reconcile`** imprime `policy_fingerprint` (aditivo) y una línea en el texto; sin
+   `--expect-fingerprint` por ahora.
+4. **Implementación:** la huella sale **siempre** de la JCS del árbol JSON que validó el lector
+   estricto, guardada al leer la política; nunca de volver a serializar el modelo interno. En los
+   tres verificadores.
+5. **PROTOCOL pasa a 0.10-draft**; §3.4 normativa, con la nota «pending implementation».

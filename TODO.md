@@ -508,9 +508,16 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
         parser estricto; 64 cifras en 8×8 y sin forma corta; `nucleo policy fingerprint` y
         `policy canonical`, `sync`, `verify-receipt`, TS, PHP y la página; el plan de vectores.
         PROTOCOL §3.4 propuesta (no normativa); la fila de §3.2 de GARANTIAS remite a ella
-  - [ ] La aceptación del dev, con las tres preguntas de la ADR (dónde va en un contrato, si la
-        página guarda una huella esperada, si `reconcile` la imprime); después, los vectores en
-        `testdata/vectors/policy-fingerprint/` (con permiso) y la implementación
+  - [x] Sprint 46: ADR-036 **ACEPTADA** (2026-12-02), con las decisiones del dev: el anexo
+        firmado con la firma electrónica del emisor como canal; la huella esperada (página con
+        `#huella=`, sin `localStorage`; `verify-receipt --expect-fingerprint`;
+        `expectedPolicyFingerprint` en TS y PHP; motivo `policy_fingerprint_mismatch`; lo
+        tecleado, normalizado); `reconcile` la imprime; la huella sale siempre de la JCS del
+        árbol validado. PROTOCOL 0.10-draft, §3.4 normativa y pendiente de implementación
+  - [ ] Sprint 46: los vectores en `testdata/vectors/policy-fingerprint/`, calculados fuera del
+        código, con su `generar.py --check` en la compuerta
+  - [ ] Sprint 47: la implementación —Go, TS, PHP, la página, el diferencial con la huella—,
+        OPERACION (el anexo y la rotación), el TUTORIAL y las garantías con sus tests
 - [ ] **El Sealer PHP rechaza rutas relativas del binario**
 
 ## Después del release de v0.4.0-alpha

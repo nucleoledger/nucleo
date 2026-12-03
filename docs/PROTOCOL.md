@@ -1,10 +1,16 @@
 # Núcleo Protocol Specification
 
-**Version: 0.9-draft (decisions frozen 2026-08-31; leaf rule changed 2026-09-10; policy and signature-block rules made normative 2026-09-12; time resolution fixed at one second 2026-09-13; payload entropy made normative 2026-09-18; implementation-status amendments to §3, §6 and §9 on 2026-10-10, no normative change; erasure event registered in §5.1 on 2026-10-10; erasure authority added to §3.2 and §5.1 on 2026-10-11; retired erasure keys, regularization and the log's ML-DSA-44 key added to §3.2, §3.3 and §5.1 on 2026-10-23; §7 segments declared deferred and not normative in 0.x on 2026-11-13, no normative change elsewhere; void event registered in §5.2 on 2026-11-23 and implemented in v0.6.0-alpha; canonical base64 without whitespace clarified in §3.1 on 2026-11-24, no format change; wire formats stabilize at v1.0)**
+**Version: 0.10-draft (decisions frozen 2026-08-31; leaf rule changed 2026-09-10; policy and signature-block rules made normative 2026-09-12; time resolution fixed at one second 2026-09-13; payload entropy made normative 2026-09-18; implementation-status amendments to §3, §6 and §9 on 2026-10-10, no normative change; erasure event registered in §5.1 on 2026-10-10; erasure authority added to §3.2 and §5.1 on 2026-10-11; retired erasure keys, regularization and the log's ML-DSA-44 key added to §3.2, §3.3 and §5.1 on 2026-10-23; §7 segments declared deferred and not normative in 0.x on 2026-11-13, no normative change elsewhere; void event registered in §5.2 on 2026-11-23 and implemented in v0.6.0-alpha; canonical base64 without whitespace clarified in §3.1 on 2026-11-24, no format change; policy fingerprint added in §3.4 on 2026-12-02, no format change; wire formats stabilize at v1.0)**
 
-> **Proposed, not in force: §3.4, the policy fingerprint ([ADR-036](adr/ADR-036-huella-de-la-politica.md),
-> PROPOSED 2026-12-02).** Nothing in it is normative until the ADR is accepted, and no
-> implementation computes it yet.
+> **0.10-draft adds a derived value, and no artifact changes a byte**
+> ([ADR-036](adr/ADR-036-huella-de-la-politica.md), accepted 2026-12-02). What it adds: the
+> policy fingerprint (§3.4), one value that issuer and counterparty compare instead of the
+> policy document, so that the authenticated channel §3.1 requires is workable; and one optional
+> verification input, the expected fingerprint, with its rejection reason. What does not change:
+> no block, leaf, root, checkpoint, receipt or policy changes a byte, and every policy and receipt
+> valid under 0.9-draft is valid under 0.10-draft and means the same. **Pending
+> implementation**: no released binary or SDK computes it; v0.6.0-alpha and earlier follow
+> 0.9-draft and simply do not show a fingerprint.
 
 > **0.9-draft registers one event, and no artifact changes a byte**
 > ([ADR-035](adr/ADR-035-anulacion-de-facturas.md), accepted 2026-11-23). What it adds: the void
@@ -427,42 +433,53 @@ Every verifier's result carries the field `logMLDSA`, with one of three values:
 A verifier MUST NOT report `"verified"` for a line it did not verify. The field is verifier
 output, not wire format: the receipt and its human-readable text do not change.
 
-### 3.4 Policy fingerprint (PROPOSED — not normative, not implemented)
+### 3.4 Policy fingerprint (normative, 0.10-draft — pending implementation)
 
-> **PROPOSED.** This section is the draft of [ADR-036](adr/ADR-036-huella-de-la-politica.md),
-> which is in state PROPOSED. It is **not normative** and **no implementation follows it**: no
-> binary or SDK computes a policy fingerprint, and none MUST until the ADR is accepted and this
-> section loses this note. If accepted as recommended, it enters as 0.10-draft.
+> **Pending implementation.** [ADR-036](adr/ADR-036-huella-de-la-politica.md) was accepted on
+> 2026-12-02 and its test vectors are in `testdata/vectors/policy-fingerprint/`; no binary or SDK
+> computes the fingerprint yet. An implementation that shows one MUST follow this section.
 
 §3.1 requires the policy to arrive authenticated by some other means. The fingerprint is how
-two parties compare a policy without comparing the document: one value, in a contract annex or
-read over the phone. It is a **derived value**: no block, leaf, checkpoint, receipt or policy
-changes a byte, and every policy and receipt valid before this section stays valid and means the
-same.
+two parties compare a policy without comparing the document: one value, in a contract annex
+signed with the issuer's electronic signature, or read over the phone. It is a **derived
+value**: no block, leaf, checkpoint, receipt or policy changes a byte, and every policy and
+receipt valid before this section stays valid and means the same.
 
 - **Input.** Only a policy that is valid under §3.2 has a fingerprint. An implementation MUST
   apply every rule of §3.2 first, and MUST NOT show a fingerprint for a document it rejects. The
-  input is the JCS (RFC 8785) serialization of the policy as parsed —not the bytes of the
-  file—: absent optional members stay absent, and nothing is added. A valid policy holds only
-  objects, strings and integers (`quorum` and the cutoffs of `retiredErasureKeys`, at most
-  2^53 − 1), and §3.2 rejects lone surrogates, so its JCS always exists and its numbers are plain
-  decimal integers.
+  input is the JCS (RFC 8785) serialization of the JSON tree the strict reader validated —not the
+  bytes of the file, and not a re-serialization of the implementation's internal model—: absent
+  optional members stay absent, and nothing is added. A valid policy holds only objects, strings
+  and integers (`quorum` and the cutoffs of `retiredErasureKeys`, at most 2^53 − 1), and §3.2
+  rejects lone surrogates, so its JCS always exists and its numbers are plain decimal integers.
 - **Value.**
   `fingerprint = SHA-256("nucleoledger.com/policy-fingerprint@v1" ‖ 0x0a ‖ JCS(policy))`: the
   38 ASCII bytes of the label, one line feed, and the UTF-8 bytes of the serialization with no
   trailing newline. It is written as **64 lower-case hex characters**. The label separates it
-  from the SHA-256 of a file or of any other JCS document, as the key ID of §3.3 is separated.
+  from the SHA-256 of a file or of any other JCS document —a `payload_hash` is the SHA-256 of a
+  JCS document too—, as the key ID of §3.3 is separated.
 - **Presentation.** The fingerprint is the full 64 characters. For people it MAY be shown in
-  eight groups of eight separated by single spaces; in machine output it carries no spaces. An
-  implementation MUST NOT present a prefix of it as the fingerprint or as a substitute for
-  comparing it: a 64-bit prefix admits a second preimage at a cost within reach of a funded
-  attacker, and a collision —two policies of the same issuer with the same prefix— at about 2^32
-  attempts. A prefix MAY appear next to the full value as a help to find it.
+  eight groups of eight separated by single spaces; in machine output it carries no spaces and is
+  lower case. An implementation MUST NOT present a prefix of it as the fingerprint or as a
+  substitute for comparing it: a 64-bit prefix admits a second preimage at a cost within reach of
+  a funded attacker, and a collision —two policies of the same issuer with the same prefix— at
+  about 2^32 attempts. A prefix MAY appear next to the full value as a help to find it.
+- **Comparing a typed fingerprint.** A fingerprint that a person supplies —an expected value on a
+  command line, in a configuration or in a form— MUST be normalized before it is compared: remove
+  every space, convert `A`–`F` to lower case, and require exactly 64 characters from `[0-9a-f]`.
+  Anything else (63 or 65 digits, a character that is not hex) is a usage error, never a
+  mismatch.
+- **Expected fingerprint.** A verifier MAY accept an expected fingerprint as an input of the
+  verification. When it is given and differs from the fingerprint of the policy used, the
+  receipt MUST be reported as not valid, with the reason `policy_fingerprint_mismatch`, even if
+  every signature verifies under that policy.
 - **What it says.** Two equal fingerprints say that the two policies are equal, and nothing
   more: not that the channel was authenticated, not that the policy is sound. Any change of
   content —a witness, the quorum, a rotated erasure key, an added `signerKey` or
   `logMLDSAKey`— changes it, and the new one has to be confirmed again over the authenticated
-  channel.
+  channel. A verification page can only compare what it is given: if an attacker controls the
+  page, it can claim a match; a copy of the page kept on disk, or a command-line or SDK
+  verifier with the expected fingerprint in its configuration, is what protects against that.
 
 ## 4. Time (normative)
 
