@@ -305,8 +305,15 @@ def construye():
 
 # --- normalizacion.json ------------------------------------------------------------------------
 # Lo que alguien teclea como huella esperada (§3.4, «Comparing a typed fingerprint»): quitar
-# todos los espacios (U+0020), pasar A–F a minúsculas, y exigir exactamente 64 [0-9a-f]. Lo
-# demás es un error de uso, nunca un «no coincide». Esperado escrito a mano en cada caso.
+# los SEPARADORES —exactamente U+0020, U+0009, U+000A, U+000D, U+00A0 y U+202F, y ningún otro
+# carácter (enmienda del 2026-12-02, Sprint 47: copiar de un anexo en PDF trae saltos de línea
+# y espacios no separables)—, pasar A–F a minúsculas, y exigir exactamente 64 [0-9a-f]. Lo
+# demás es un error de uso, nunca un «no coincide». El conjunto es explícito porque «espacio en
+# blanco» no significa lo mismo en Go, JavaScript y PHP. Esperado escrito a mano en cada caso.
+# Los caracteres se escriben con chr() para que el fuente no lleve blancos invisibles.
+
+SEPARADORES = (chr(0x20), chr(0x09), chr(0x0A), chr(0x0D), chr(0xA0), chr(0x202F))
+TAB, LF, CR, NBSP, NNBSP = chr(0x09), chr(0x0A), chr(0x0D), chr(0xA0), chr(0x202F)
 
 H = HUELLA_ADR
 G = " ".join(H[k:k + 8] for k in range(0, 64, 8))
@@ -335,8 +342,26 @@ NORMALIZACION = [
     entrada("vacia", "", "Vacía: error de uso."),
     entrada("solo-espacios", "        ", "Solo espacios: tras quitarlos queda vacía."),
     entrada("prefijo-0x", "0x" + H, "Con 0x delante: no son 64 cifras hex."),
-    entrada("tabulador", H[:32] + "\t" + H[32:],
-            "Un tabulador entre las mitades: §3.4 quita espacios, no otros blancos."),
+    entrada("tabulador", H[:32] + TAB + H[32:],
+            "Un tabulador (U+0009) entre las mitades: es un separador, se quita.", H),
+    entrada("salto-de-linea-lf", G[:35] + LF + G[36:],
+            "La huella agrupada cortada en dos líneas con LF (U+000A), como al copiar de un PDF.",
+            H),
+    entrada("salto-de-linea-crlf", G[:35] + CR + LF + G[36:],
+            "La misma, cortada con CRLF (U+000D U+000A).", H),
+    entrada("espacio-no-separable", G.replace(" ", NBSP),
+            "Agrupada con espacios no separables (U+00A0), como los pone Word.", H),
+    entrada("espacio-no-separable-estrecho", G.replace(" ", NNBSP),
+            "Agrupada con espacios no separables estrechos (U+202F).", H),
+    entrada("todos-los-separadores", " " + TAB + H[:16] + LF + H[16:32] + CR + LF + H[32:48]
+            + NBSP + H[48:] + NNBSP,
+            "Los seis separadores a la vez, delante, entre y detrás: se quitan todos.", H),
+    entrada("espacio-em", G.replace(" ", chr(0x2003)),
+            "Agrupada con U+2003 (em space): no está en el conjunto, error de uso."),
+    entrada("tabulador-vertical", H[:32] + chr(0x0B) + H[32:],
+            "Un tabulador vertical (U+000B): blanco para algunas bibliotecas, no separador aquí."),
+    entrada("espacio-ideografico", H[:32] + chr(0x3000) + H[32:],
+            "Un espacio ideográfico (U+3000): fuera del conjunto, error de uso."),
     entrada("guiones", "-".join(H[k:k + 8] for k in range(0, 64, 8)),
             "Agrupada con guiones en vez de espacios: error de uso."),
     entrada("prefijo-de-16", H[:16],
@@ -349,7 +374,7 @@ NORMALIZACION = [
 def construye_normalizacion():
     for e in NORMALIZACION:
         # Comprobación del esperado escrito a mano con la regla de §3.4.
-        n = e["input"].replace(" ", "")
+        n = "".join(ch for ch in e["input"] if ch not in SEPARADORES)
         n = "".join(ch.lower() if ch in "ABCDEF" else ch for ch in n)
         ok = len(n) == 64 and all(ch in "0123456789abcdef" for ch in n)
         if ok != e["valid"] or (ok and n != e["normalized"]):
@@ -357,12 +382,15 @@ def construye_normalizacion():
         if e["valid"]:
             e["matches_valida_minima"] = e["normalized"] == H
     return {
-        "description": "Normalización de una huella tecleada (PROTOCOL 0.10-draft §3.4): quitar "
-                       "todos los espacios (U+0020), A–F a minúsculas, y exactamente 64 [0-9a-f]. "
+        "description": "Normalización de una huella tecleada (PROTOCOL 0.10-draft §3.4, enmienda "
+                       "del 2026-12-02): quitar los separadores U+0020, U+0009, U+000A, U+000D, "
+                       "U+00A0 y U+202F —ninguno más—, A–F a minúsculas, y exactamente 64 "
+                       "[0-9a-f]. "
                        "valid: false es un error de uso, no un «no coincide». "
                        "matches_valida_minima compara con la huella de valida-minima.",
         "requires": REQUIRES,
         "against": H,
+        "separators": ["U+0020", "U+0009", "U+000A", "U+000D", "U+00A0", "U+202F"],
         "cases": NORMALIZACION,
     }
 

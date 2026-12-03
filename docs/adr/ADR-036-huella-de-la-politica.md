@@ -154,8 +154,9 @@ separados por un espacio:
 
 En `--json` y en los SDK va seguida, 64 caracteres sin espacios, siempre en minúsculas.
 
-**Una huella tecleada se normaliza antes de compararla** (aceptación, decisión 2): se quitan los
-espacios, se pasa a minúsculas y tiene que quedar exactamente en 64 cifras `[0-9a-f]`; cualquier
+**Una huella tecleada se normaliza antes de compararla** (aceptación, decisión 2, y su enmienda
+del 2026-12-02): se quitan los separadores —U+0020, U+0009, U+000A, U+000D, U+00A0 y U+202F, y
+ningún otro carácter—, se pasa a minúsculas y tiene que quedar exactamente en 64 cifras `[0-9a-f]`; cualquier
 otra cosa —63 o 65 cifras, un carácter que no es hexadecimal— es un error de uso, no un «no
 coincide». Las minúsculas son cómo se **muestra**; el valor es el mismo con mayúsculas.
 
@@ -362,10 +363,30 @@ arriba quedan como se escribieron salvo donde estas las cambian; la 5 ya está a
      política, deja de verificar.
    - **El mismo motivo de rechazo en los tres:** `policy_fingerprint_mismatch`.
    - **Normalización de lo tecleado:** quitar espacios, pasar a minúsculas y exigir exactamente 64
-     cifras hexadecimales; si no, error de uso.
+     cifras hexadecimales; si no, error de uso. Qué cuenta como espacio lo fija la enmienda del
+     2026-12-02, abajo: seis separadores, ninguno más.
 3. **`reconcile`** imprime `policy_fingerprint` (aditivo) y una línea en el texto; sin
    `--expect-fingerprint` por ahora.
 4. **Implementación:** la huella sale **siempre** de la JCS del árbol JSON que validó el lector
    estricto, guardada al leer la política; nunca de volver a serializar el modelo interno. En los
    tres verificadores.
 5. **PROTOCOL pasa a 0.10-draft**; §3.4 normativa, con la nota «pending implementation».
+
+### Enmienda del 2026-12-02 (Sprint 47): los separadores de una huella tecleada
+
+Decisión del dev, antes de implementar. Al normalizar una huella tecleada se quitan **U+0020**
+(espacio), **U+0009** (tabulador), **U+000A** y **U+000D** (saltos de línea) y **U+00A0** y
+**U+202F** (espacios no separables), **y ningún otro carácter**; luego, minúsculas y exactamente
+64 de `[0-9a-f]`. Siguen siendo error de uso los guiones, `0x`, las cifras de ancho completo, el
+prefijo de 16 y cualquier otro blanco (U+2003, U+000B, U+3000…).
+
+- **Por qué:** el canal principal es un anexo en PDF (decisión 1), y copiar de un PDF los 71
+  caracteres agrupados trae un salto de línea donde se corta la línea, o espacios no separables,
+  que ponen Word y muchos PDF. Un error ahí no es inseguro, pero es frustrante y acostumbra a no
+  comparar. Aceptarlos no debilita nada: lo que queda tienen que ser 64 cifras hexadecimales.
+- **Por qué un conjunto explícito:** «espacio en blanco» no es lo mismo en `unicode.IsSpace` de
+  Go, en `\s` de JavaScript y en `\s` o `ctype_space` de PHP. Los tres verificadores quitan
+  exactamente estos seis.
+- `normalizacion.json` regenerado: el tabulador pasa a válido; casos nuevos con LF, CRLF, U+00A0,
+  U+202F y los seis a la vez, y tres blancos fuera del conjunto que siguen siendo error.
+  `fingerprint.json` no cambia un byte.

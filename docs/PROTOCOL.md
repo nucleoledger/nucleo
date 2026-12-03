@@ -466,9 +466,12 @@ receipt valid before this section stays valid and means the same.
   about 2^32 attempts. A prefix MAY appear next to the full value as a help to find it.
 - **Comparing a typed fingerprint.** A fingerprint that a person supplies —an expected value on a
   command line, in a configuration or in a form— MUST be normalized before it is compared: remove
-  every space, convert `A`–`F` to lower case, and require exactly 64 characters from `[0-9a-f]`.
-  Anything else (63 or 65 digits, a character that is not hex) is a usage error, never a
-  mismatch.
+  every separator —exactly U+0020, U+0009, U+000A, U+000D, U+00A0 and U+202F, and no other
+  character—, convert `A`–`F` to lower case, and require exactly 64 characters from `[0-9a-f]`.
+  Anything else (63 or 65 digits, a character that is not hex, any other whitespace, a hyphen,
+  `0x`) is a usage error, never a mismatch. The set is explicit because "whitespace" differs
+  between languages; it covers what copying the grouped value from a PDF brings: line breaks and
+  no-break spaces (amended 2026-12-02, ADR-036).
 - **Expected fingerprint.** A verifier MAY accept an expected fingerprint as an input of the
   verification. When it is given and differs from the fingerprint of the policy used, the
   receipt MUST be reported as not valid, with the reason `policy_fingerprint_mismatch`, even if

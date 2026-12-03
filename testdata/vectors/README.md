@@ -363,13 +363,18 @@ MUST reproduce these byte-for-byte. Changing anything here requires an ADR.
                                 Y domain_separation: para valida-minima, la huella, el
                                 sha256 del fichero (b67a22e8…) y el de la JCS sin etiqueta
                                 (df5111fb…), tres valores distintos.
-             normalizacion.json 17 huellas tecleadas: quitar los espacios U+0020, A–F a
-                                minúsculas y exactamente 64 [0-9a-f]. Válidas: seguida,
-                                agrupada 8×8, en mayúsculas, mezcladas, con espacios
-                                dobles; 64 ceros es válida y NO coincide. Error de uso: 63
-                                y 65 cifras, una «g», vacía, solo espacios, 0x delante, un
-                                tabulador, guiones, el prefijo de 16 y una cifra de ancho
-                                completo. matches_valida_minima, en las válidas.
+             normalizacion.json 25 huellas tecleadas: quitar los separadores U+0020, U+0009,
+                                U+000A, U+000D, U+00A0 y U+202F —ninguno más; enmienda del
+                                2026-12-02, Sprint 47—, A–F a minúsculas y exactamente 64
+                                [0-9a-f]. Válidas: seguida, agrupada 8×8, en mayúsculas,
+                                mezcladas, con espacios dobles, con tabulador, cortada con
+                                LF y con CRLF, con U+00A0, con U+202F y con los seis a la
+                                vez; 64 ceros es válida y NO coincide. Error de uso: 63 y
+                                65 cifras, una «g», vacía, solo espacios, 0x delante,
+                                guiones, el prefijo de 16, una cifra de ancho completo, y
+                                tres blancos fuera del conjunto (U+2003, U+000B, U+3000).
+                                matches_valida_minima, en las válidas. Los blancos se
+                                escriben en generar.py con chr(), no literales.
 
              Los calcula policy-fingerprint/generar.py sin una línea de Núcleo: la JCS es la
              del script de la decisión 2 de ADR-036 y el SHA-256 el de hashlib, contrastado
@@ -383,9 +388,9 @@ MUST reproduce these byte-for-byte. Changing anything here requires an ADR.
 
                  python3 testdata/vectors/policy-fingerprint/generar.py --check
 
-             sha256 de los ficheros tal como están:
+             sha256 de los ficheros tal como están (tras la enmienda del Sprint 47):
                c5a3785089ae48664c7c75ac9894c885ed74b3c6ca75797bd2d28740cb159434  fingerprint.json
-               0110449ae50efcee7eca0ad72d32b865135fe6794639897f50ba7ee1ec785a2e  normalizacion.json
-               eb9445c51d26b28a76ecb35f6acff38d8d550ba03828ec9ece63329e61d023b8  generar.py
+               4b6462bd496ee596377c670d70b328ca0d0c47417f910570735d2b96e915cf77  normalizacion.json
+               e63f937c1c07570a4c0941e8cd9ad2375f8383458b441d52f7a0f3af33ce92ae  generar.py
              Ningún otro fichero de testdata/vectors/ cambió un byte (sha256 antes y después),
              salvo este README.

@@ -1,7 +1,15 @@
 {
-  "description": "Normalización de una huella tecleada (PROTOCOL 0.10-draft §3.4): quitar todos los espacios (U+0020), A–F a minúsculas, y exactamente 64 [0-9a-f]. valid: false es un error de uso, no un «no coincide». matches_valida_minima compara con la huella de valida-minima.",
+  "description": "Normalización de una huella tecleada (PROTOCOL 0.10-draft §3.4, enmienda del 2026-12-02): quitar los separadores U+0020, U+0009, U+000A, U+000D, U+00A0 y U+202F —ninguno más—, A–F a minúsculas, y exactamente 64 [0-9a-f]. valid: false es un error de uso, no un «no coincide». matches_valida_minima compara con la huella de valida-minima.",
   "requires": "0.10-draft",
   "against": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+  "separators": [
+    "U+0020",
+    "U+0009",
+    "U+000A",
+    "U+000D",
+    "U+00A0",
+    "U+202F"
+  ],
   "cases": [
     {
       "name": "seguida-minusculas",
@@ -104,7 +112,69 @@
     {
       "name": "tabulador",
       "input": "9c2dbd815a5c2a1aefbd5d22db3f81c9\t282e7d0dde32c90c664ea4b2c5a4463a",
-      "description": "Un tabulador entre las mitades: §3.4 quita espacios, no otros blancos.",
+      "description": "Un tabulador (U+0009) entre las mitades: es un separador, se quita.",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "salto-de-linea-lf",
+      "input": "9c2dbd81 5a5c2a1a efbd5d22 db3f81c9\n282e7d0d de32c90c 664ea4b2 c5a4463a",
+      "description": "La huella agrupada cortada en dos líneas con LF (U+000A), como al copiar de un PDF.",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "salto-de-linea-crlf",
+      "input": "9c2dbd81 5a5c2a1a efbd5d22 db3f81c9\r\n282e7d0d de32c90c 664ea4b2 c5a4463a",
+      "description": "La misma, cortada con CRLF (U+000D U+000A).",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "espacio-no-separable",
+      "input": "9c2dbd81 5a5c2a1a efbd5d22 db3f81c9 282e7d0d de32c90c 664ea4b2 c5a4463a",
+      "description": "Agrupada con espacios no separables (U+00A0), como los pone Word.",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "espacio-no-separable-estrecho",
+      "input": "9c2dbd81 5a5c2a1a efbd5d22 db3f81c9 282e7d0d de32c90c 664ea4b2 c5a4463a",
+      "description": "Agrupada con espacios no separables estrechos (U+202F).",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "todos-los-separadores",
+      "input": " \t9c2dbd815a5c2a1a\nefbd5d22db3f81c9\r\n282e7d0dde32c90c 664ea4b2c5a4463a ",
+      "description": "Los seis separadores a la vez, delante, entre y detrás: se quitan todos.",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "espacio-em",
+      "input": "9c2dbd81 5a5c2a1a efbd5d22 db3f81c9 282e7d0d de32c90c 664ea4b2 c5a4463a",
+      "description": "Agrupada con U+2003 (em space): no está en el conjunto, error de uso.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "tabulador-vertical",
+      "input": "9c2dbd815a5c2a1aefbd5d22db3f81c9\u000b282e7d0dde32c90c664ea4b2c5a4463a",
+      "description": "Un tabulador vertical (U+000B): blanco para algunas bibliotecas, no separador aquí.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "espacio-ideografico",
+      "input": "9c2dbd815a5c2a1aefbd5d22db3f81c9　282e7d0dde32c90c664ea4b2c5a4463a",
+      "description": "Un espacio ideográfico (U+3000): fuera del conjunto, error de uso.",
       "valid": false,
       "normalized": null
     },
