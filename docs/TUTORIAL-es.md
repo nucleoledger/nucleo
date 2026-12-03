@@ -338,6 +338,9 @@ Déjalo corriendo y abre otra terminal.
 
   Es lo mismo que tu contraparte necesita para verificar tus recibos:
   la misma política, el mismo fichero.
+
+  huella de la política: 08050cf0 b3f0b5ef 49f5089b 50add7c4 e0e5bae4 f4baa229 d143b0db 87793f4d
+  Es la que va en el anexo del contrato, firmado con tu firma electrónica (ADR-036).
 ```
 
 Eso último es **tu política**, y es la pieza más importante de esta guía. Guárdala
@@ -358,6 +361,24 @@ Tiene cinco campos y cada uno responde a una pregunta:
 ella** (ADR-017). Y es **el mismo fichero** para ti y para quien recibe tus recibos:
 la CLI, el SDK de TypeScript y la página de verificación leen exactamente este
 formato.
+
+**La huella** de la última línea (desde 0.7, [ADR-036](adr/ADR-036-huella-de-la-politica.md))
+identifica esa política en 64 cifras, se escriba con la sangría que se escriba. Es lo que
+pondrás en el anexo del contrato con tu contraparte, firmado con tu firma electrónica: ella
+la comparará con la de la política que le llegue (OPERACION §2). La puedes volver a ver
+cuando quieras, sin ledger ni passphrase:
+
+```bash
+./nucleo policy fingerprint --policy-file politica.json
+```
+
+```
+huella de la política: 08050cf0 b3f0b5ef 49f5089b 50add7c4 e0e5bae4 f4baa229 d143b0db 87793f4d
+  Compárala con la del anexo de tu contrato, firmado por el emisor. Cualquier cambio de
+  la política la cambia, y la nueva se vuelve a confirmar por ese canal (ADR-036).
+```
+
+Cambia con cualquier cambio de la política: otro testigo, otro `quorum`, una clave más.
 
 Vuelve a mirar el estado, ahora **con la política**:
 
@@ -593,7 +614,14 @@ entregas al destinatario, una vez, por un canal que no sea el propio recibo:
 }
 ```
 
-Verás **✔ Recibo válido**, los dos relojes etiquetados y, debajo, el detalle:
+Verás **✔ Recibo válido** y, justo debajo, la huella de la política con la que verificó:
+«Verificado con la política de huella 08050cf0 b3f0b5ef … 87793f4d: compárala con la de tu
+contrato». Si el destinatario pega en el campo **«huella esperada»** la del anexo —o abre la
+página con `#huella=<la huella>` al final del enlace, que puede guardar en sus marcadores—, la
+página dice en grande **«coincide»** o **«NO coincide»**; si no coincide, el recibo no vale:
+la política no es la tuya.
+
+Debajo, los dos relojes etiquetados y el detalle:
 
 ```
 bloque                  0
@@ -628,6 +656,18 @@ import { verifyReceipt } from "@nucleoledger/verify";
 const r = await verifyReceipt(textoDelRecibo, politica);
 if (!r.valid) console.error("recibo inválido:", r.reasons);
 ```
+
+Y con la huella del anexo fijada en su configuración (desde 0.7), si alguien le cambia la
+política deja de verificar —`r.reasons[0]` es `"policy_fingerprint_mismatch"`—:
+
+```js
+const r = await verifyReceipt(textoDelRecibo, politica, {
+  expectedPolicyFingerprint: "08050cf0 b3f0b5ef 49f5089b 50add7c4 e0e5bae4 f4baa229 d143b0db 87793f4d",
+});
+```
+
+Lo mismo en la CLI: `nucleo verify-receipt --receipt R --policy-file P --expect-fingerprint
+"<la huella>"` sale con 2 si no coincide.
 
 ---
 

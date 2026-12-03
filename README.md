@@ -29,7 +29,7 @@ flowchart LR
   N -- "② sync: tree head" --> W
   W -- "cosignature<br/>= provable time" --> N
   N -- "③ receipt for one record" --> R
-  P["Policy · JSON<br/>which key signs · which witnesses · quorum"] -. "over a channel the issuer<br/>does not control" .-> R
+  P["Policy · JSON<br/>which key signs · which witnesses · quorum"] -. "policy + fingerprint,<br/>confirmed in a signed annex" .-> R
 ```
 
 ### One invoice, end to end

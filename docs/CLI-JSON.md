@@ -379,6 +379,31 @@ de este documento:
 | `cosigners`, `ignoredSignatures` | arrays —**siempre arrays**— de nombres: testigos que verificaron, y firmas de claves que la política no conoce |
 | `logAdditionalSignatures` | entero — líneas a nombre del log con forma de ML-DSA-44, verificadas o no |
 | `checkpoint` | `{origin, size, rootHash}` (`size` entero, `rootHash` hex), o `null` si no vale |
+| `policyFingerprint` | string (desde 0.7; ADR-036) — la huella de la política con la que se verificó, 64 hexadecimales, **valga o no el recibo** |
+| `expectedPolicyFingerprint` | string o `null` (desde 0.7) — la de `--expect-fingerprint`, ya normalizada; `null` sin la bandera |
+
+**`--expect-fingerprint H`** (desde 0.7; ADR-036, PROTOCOL 0.10-draft §3.4): la huella de la
+política que dice el contrato. Se normaliza antes de nada —se quitan U+0020, U+0009, U+000A,
+U+000D, U+00A0 y U+202F, A–F pasan a minúsculas, y tienen que quedar 64 de `[0-9a-f]`—; mal
+formada es un error de uso, código `1` y el objeto de error. Si no coincide con la de la
+política, el recibo **no vale** aunque sus firmas verifiquen con ella: `valid: false`, código
+`2`, y `reasons` empieza por el literal **`policy_fingerprint_mismatch`** —el único motivo que
+es un literal fijo para máquinas, y el mismo en `@nucleoledger/verify` y en el SDK de PHP—,
+seguido del motivo del recibo si además no verifica. En ese caso los campos del recibo van a
+`null`, como con cualquier recibo que no vale, y `policyFingerprint` y
+`expectedPolicyFingerprint` dicen las dos huellas.
+
+### `policy fingerprint` · `policy canonical`
+
+La huella de una política (desde 0.7; ADR-036, PROTOCOL 0.10-draft §3.4): `nucleo policy
+fingerprint --policy-file P [--json]` y `nucleo policy canonical --policy-file P`. Como
+`verify-receipt`, no abren ningún ledger, no piden passphrase y no usan la red. Una política
+inválida no tiene huella: el objeto de error de siempre y código `1`.
+
+| orden | `--json` | texto |
+|---|---|---|
+| `policy fingerprint` | `{"ok": true, "policy_fingerprint": "<64 hex>"}` | `huella de la política: xxxxxxxx xxxxxxxx …` —ocho grupos de ocho— y dos líneas que dicen con qué compararla |
+| `policy canonical` | `{"ok": true, "canonical": "<la JCS>"}` | los bytes de `JCS(política)` **tal cual, sin salto de línea**: lo que se resume tras la etiqueta, para la receta de ADR-036 (`{ printf 'nucleoledger.com/policy-fingerprint@v1\n'; nucleo policy canonical --policy-file P; } \| sha256sum`) |
 
 ### `erase`
 
@@ -444,6 +469,7 @@ El informe de `internal/reconcile` más el estado de la historia:
 | `full_verify` | `{run, ok, error}`. **`--full` vale `true` por omisión en `reconcile`**: el cotejo recomprueba todas las firmas históricas salvo que se pase `--full=false`, y entonces el campo no sale |
 | `attestation`, `attested`, `attested_size`, `signer`, `freshness` | misma semántica que `status`: un cotejo que coincide sobre una historia sin atestiguar coincide con un ledger que podría estar truncado |
 | `alert`, `erasure_alert` | ver arriba. La alarma de supresión se abre por todo evento, autorizado o no: el veredicto es `findings` |
+| `policy_fingerprint` | string o `null` (desde 0.7; ADR-036) — la huella de la política de `--policy-file` con la que se reconcilió, 64 hexadecimales; `null` sin `--policy-file` (las banderas sueltas del testigo no son un documento). En texto, una línea «huella de la política: …» agrupada en ocho bloques. Sin `--expect-fingerprint` por ahora |
 | `ok` | `true` sin hallazgos (y `full_verify.ok` si se pidió); con `false` el código de salida es `2`, y stdout sigue siendo **un solo objeto**, el informe, también cuando lo único que falla es `full_verify` (hasta el Sprint 20a, ese caso añadía detrás un objeto de error: H1 de la revisión del 2026-10-11) |
 
 Con la política de **otro** log —`--policy-file` con otro `origin`— el ledger no llega a
@@ -463,6 +489,8 @@ código `2` (`cmd/nucleo/reconcile_json_test.go#TestReconcileJSONConPoliticaDeOt
 | `policy` | objeto, ver arriba — lo que hace falta para volver a abrir con todo verificado |
 | `erasure_rotation` | objeto o `null` (desde v0.5; ADR-033, decisión 3) — el fragmento que la política nueva tiene que llevar si se rota la clave de supresión: `{"retiredErasureKeys": {…}, "attested_size": N}`. Solo con `--policy-file` cuya política trae `erasureKey` y con `attested: true`; si no, `null`. `retiredErasureKeys` lleva la `erasureKey` del fichero con su **corte** —el mayor índice de un evento de supresión que ella autoriza dentro del checkpoint que ese `sync` acaba de atestiguar, siempre `< attested_size`— y las claves que el fichero ya retiraba, con sus cortes. Si la clave actual no autorizó ninguno, no va; y si además el fichero no retiraba ninguna, el objeto queda **vacío**: entonces la política nueva no lleva el miembro, porque `{}` es inválido en una política (PROTOCOL §3.2) |
 | `alert` | objeto, ver arriba. Un `sync` que obtiene una cosignature verificada que no nace vieja **cierra** la alarma |
+| `policy_fingerprint` | string (desde 0.7; ADR-036) — la huella de la política que propone `policy`: la que va en el anexo del contrato. Sale del documento que se imprime, pasado por el lector estricto |
+| `policy_file_fingerprint` | string o `null` (desde 0.7) — la huella del `--policy-file`, **solo si** la política propuesta es otra: pasa cuando el fichero no trae `signerKey` o `logMLDSAKey` y `sync` se los añade. Entonces el texto lo dice con las dos huellas y qué miembros añade; adoptar la propuesta es cambiar de política, y su huella se vuelve a confirmar. Si son la misma, o sin `--policy-file`, `null` |
 
 Con rollback detectado: `{"ok": false, "rollback": true, "local_size": N,
 "witness_size": M}` y código `2`. Sin poder llegar al testigo: error con código `3`, y

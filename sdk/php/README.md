@@ -246,6 +246,29 @@ callarse: una compuerta que no distingue "coinciden" de "no se comprobó" no es 
 compuerta. Y con `NUCLEO_DIFERENCIAL_EXIGE_PHP=1` la ausencia deja de ser un aviso y
 pasa a ser un fallo — es lo que pone el CI, donde el tercer verificador no es opcional.
 
+## La huella de la política (sin publicar todavía)
+
+La política te tiene que llegar por un canal que el emisor no pueda cambiar después, y lo que
+se compara es su **huella**
+([ADR-036](../../docs/adr/ADR-036-huella-de-la-politica.md), PROTOCOL 0.10-draft §3.4): 64
+cifras hexadecimales que el emisor pone en un anexo del contrato firmado con su firma
+electrónica. Solo depende del contenido de la política, no de espacios ni del orden.
+
+```php
+$h = Policy::fingerprint($textoDeLaPolitica);   // lanza VerifyError si la política no es válida
+echo Policy::groupFingerprint($h);              // ocho grupos de ocho
+
+// La huella del anexo, fijada en la configuración del ERP: si alguien cambia la política,
+// los recibos dejan de verificar.
+$r = Verifier::verify($recibo, $politica, ['expectedPolicyFingerprint' => $huellaDelAnexo]);
+$r->policyFingerprint;   // siempre, si la política es válida
+$r->reasons[0];          // 'policy_fingerprint_mismatch' si no coincide
+```
+
+La huella esperada se acepta como se copia de un PDF: con espacios, tabuladores, saltos de
+línea y espacios no separables (U+00A0, U+202F) entre las cifras, en mayúsculas o minúsculas;
+cualquier otra cosa deja el recibo inválido con un motivo que lo dice (`verify` no lanza).
+
 ## La firma post-cuántica del log: `logMLDSA`
 
 Desde 0.5.0-alpha.0 la política admite los dos miembros de PROTOCOL

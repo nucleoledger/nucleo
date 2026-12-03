@@ -500,7 +500,7 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
       con un espacio en blanco en medio de cada línea base64 (0 divergencias); G66; PROTOCOL
       §3.1 lo aclara. Ningún recibo completo era maleable en v0.5.0-alpha: comprobado con los
       verificadores de antes del arreglo y con el de Go de v0.4.0-alpha
-- [ ] **Huella SHA-256 de la política (JCS)** en `sync` y en `verify-receipt`, para cotejarla
+- [x] **Huella SHA-256 de la política (JCS)** en `sync` y en `verify-receipt`, para cotejarla
       con la del contrato: operativiza L21 sin tocar ningún formato de cable. ADR-036 antes que
       código
   - [x] Sprint 45: ADR-036 **PROPUESTA** (2026-12-02): SHA-256 con la etiqueta
@@ -519,8 +519,11 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
         válidas de `policy/`, 12 de invariancia —el orden UTF-16 de U+1F600 y U+FF61
         incluido—, 7 de un miembro cambiado, 6 inválidas sin huella y la separación de
         dominio) y 17 de normalización de lo tecleado
-  - [ ] Sprint 47: la implementación —Go, TS, PHP, la página, el diferencial con la huella—,
-        OPERACION (el anexo y la rotación), el TUTORIAL y las garantías con sus tests
+  - [x] Sprint 47: la implementación —Go, TS, PHP, la página, el diferencial con la huella—,
+        OPERACION (el anexo y la rotación), el TUTORIAL y las garantías con sus tests (G68–G70).
+        Antes, la enmienda de los separadores (U+0020, U+0009, U+000A, U+000D, U+00A0, U+202F).
+        Los `--check` de `void/` y `policy-fingerprint/`, también en el CI. Sin publicar: el
+        próximo SDK es una versión menor y el binario, v0.7.0-alpha
 - [ ] **El Sealer PHP rechaza rutas relativas del binario**
 
 ## Después del release de v0.4.0-alpha

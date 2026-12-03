@@ -11,6 +11,42 @@ codes, and any golden test vector in `testdata/vectors/`.
 
 ## [Unreleased]
 
+### Added
+
+- **The policy fingerprint** ([ADR-036](docs/adr/ADR-036-huella-de-la-politica.md), PROTOCOL
+  0.10-draft §3.4). The protocol always required the policy to reach the counterparty through
+  an authenticated channel; now there is a practical way to check that the policy received is
+  the right one. The fingerprint is `SHA-256("nucleoledger.com/policy-fingerprint@v1\n" ‖
+  JCS(policy))` over the policy as validated by the strict reader —so whitespace and member
+  order do not matter—, 64 hex digits shown in eight groups of eight. The issuer puts it in an
+  annex of the contract signed with their electronic signature (the same `.p12` they sign their
+  SRI documents with); the counterparty compares. No wire format changes: every policy and
+  receipt valid before is valid now and means the same.
+  - `nucleo policy fingerprint --policy-file P [--json]` and `nucleo policy canonical`, with no
+    ledger, passphrase or network.
+  - `sync` prints the fingerprint of the policy it proposes (`policy_fingerprint`) and, when that
+    is not the policy of your file —it adds `signerKey` or `logMLDSAKey`—, the file's too
+    (`policy_file_fingerprint`) and why. `reconcile` prints `policy_fingerprint`.
+  - `verify-receipt` prints `policyFingerprint` and takes `--expect-fingerprint H`: if the policy
+    does not have that fingerprint the receipt is **not valid** (exit 2, reason
+    `policy_fingerprint_mismatch`), even if every signature verifies under it. A typed
+    fingerprint may carry spaces, tabs, line breaks and no-break spaces, as copied from a PDF;
+    anything else is a usage error (exit 1).
+  - **SDK `@nucleoledger/verify`**: `policyFingerprint(text)`, `normalizeFingerprint`,
+    `groupFingerprint`, `policyCanonical`, the `policyFingerprint` field of the result and the
+    `expectedPolicyFingerprint` option of `verifyReceipt`, with the same reason. **The next SDK
+    is a minor version** (new exports and a new result field; nothing removed).
+  - **PHP SDK**: `Policy::fingerprint`, `Policy::normalizeFingerprint`, the field in `Result`
+    and the same option in `Verifier::verify`.
+  - **The verification page** shows the fingerprint next to the verdict, also when the receipt
+    is not valid, and has an «expected fingerprint» field that fills itself from `#huella=<hex>`
+    in the link —the counterparty bookmarks that link once—, with a large «coincide» / «NO
+    coincide». It stores nothing. A tampered page can lie; for that, a copy kept on disk, or the
+    CLI or an SDK.
+  - The three verifiers compute it from the JCS their strict reader kept, never by
+    re-serializing their model; the differential compares it byte for byte (5,393 policies and
+    4,880 receipts, zero differences), against vectors computed outside the code.
+
 ### Changed
 
 - **The next SDK `@nucleoledger/verify` is compiled with TypeScript 7** (7.0.2, the native

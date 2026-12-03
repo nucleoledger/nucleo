@@ -73,10 +73,11 @@ TypeScript 7—.
 2026-12-02): un valor de 64 cifras que emisor y contraparte comparan en vez de la política
 entera, en un anexo firmado con la firma electrónica del emisor, para que el «medio autenticado»
 de PROTOCOL §3.1 sea operable; y la huella esperada en la verificación. PROTOCOL 0.10-draft, §3.4
-normativa y pendiente de implementación, sin cambio de cable. Y `ci.yml`, sin tags. Lo siguiente
-es **el Sprint 47, la implementación** (Go, TS, PHP, la página, el diferencial, OPERACION y el
-TUTORIAL), que deja lista la v0.7.0-alpha. Cuando el dev lo decida, el `Sealer` de PHP envuelve
-`void`.
+normativa, sin cambio de cable. Y `ci.yml`, sin tags. **Implementada en el Sprint 47**: Go
+(`nucleo policy`, `sync`, `reconcile`, `verify-receipt --expect-fingerprint`), los SDK de
+TypeScript y PHP y la página, con el diferencial comparando la huella byte a byte (G68–G70).
+Lo siguiente es **publicar**, cuando el dev lo decida: el SDK —una versión menor— antes que el
+binario v0.7.0-alpha. Cuando el dev lo decida, el `Sealer` de PHP envuelve `void`.
 
 El detalle de lo hecho entre `v0.1.0-alpha` y aquí —Sprints 7 a 14: seis rondas
 adversariales (la revisión del 2026-09-10, las tres auditorías del 2026-09-12 y las revisiones

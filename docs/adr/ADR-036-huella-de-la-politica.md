@@ -1,7 +1,10 @@
 # ADR-036-huella-de-la-politica
 
 **Estado:** ACEPTADA el 2026-12-02 por el dev (Sprint 46), con las decisiones de «Aceptación», al
-final; vectores en `testdata/vectors/policy-fingerprint/`, sin implementar. Propuesta el
+final; vectores en `testdata/vectors/policy-fingerprint/`; **implementada en el Sprint 47**
+(2026-12-03, sin publicar): Go (`internal/policy/huella.go`, `nucleo policy`, `sync`,
+`reconcile`, `verify-receipt --expect-fingerprint`), los SDK de TypeScript y PHP y la página, con
+el diferencial comparando la huella (GARANTIAS G68–G70). Propuesta el
 2026-12-02 (Sprint 45) · **Fecha:** 2026-12-02 · **Fuentes:**
 - PROTOCOL 0.9-draft §3.1 («the policy has to arrive authenticated by some other means») y
   §3.2 (la política como formato de cable);

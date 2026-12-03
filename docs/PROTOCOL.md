@@ -8,9 +8,9 @@
 > policy document, so that the authenticated channel §3.1 requires is workable; and one optional
 > verification input, the expected fingerprint, with its rejection reason. What does not change:
 > no block, leaf, root, checkpoint, receipt or policy changes a byte, and every policy and receipt
-> valid under 0.9-draft is valid under 0.10-draft and means the same. **Pending
-> implementation**: no released binary or SDK computes it; v0.6.0-alpha and earlier follow
-> 0.9-draft and simply do not show a fingerprint.
+> valid under 0.9-draft is valid under 0.10-draft and means the same. **Implemented** on
+> `main` (Sprint 47) in the CLI, the TypeScript and PHP SDKs and the static verifier, for the
+> next release; v0.6.0-alpha and earlier follow 0.9-draft and simply do not show a fingerprint.
 
 > **0.9-draft registers one event, and no artifact changes a byte**
 > ([ADR-035](adr/ADR-035-anulacion-de-facturas.md), accepted 2026-11-23). What it adds: the void
@@ -433,11 +433,13 @@ Every verifier's result carries the field `logMLDSA`, with one of three values:
 A verifier MUST NOT report `"verified"` for a line it did not verify. The field is verifier
 output, not wire format: the receipt and its human-readable text do not change.
 
-### 3.4 Policy fingerprint (normative, 0.10-draft — pending implementation)
+### 3.4 Policy fingerprint (normative, 0.10-draft)
 
-> **Pending implementation.** [ADR-036](adr/ADR-036-huella-de-la-politica.md) was accepted on
-> 2026-12-02 and its test vectors are in `testdata/vectors/policy-fingerprint/`; no binary or SDK
-> computes the fingerprint yet. An implementation that shows one MUST follow this section.
+> [ADR-036](adr/ADR-036-huella-de-la-politica.md), accepted on 2026-12-02. Test vectors:
+> `testdata/vectors/policy-fingerprint/`. Implemented in the reference implementation
+> (`internal/policy`, `nucleo policy fingerprint`, `sync`, `reconcile`, `verify-receipt
+> --expect-fingerprint`), the TypeScript and PHP SDKs and the static verifier, which the
+> differential compares byte for byte.
 
 §3.1 requires the policy to arrive authenticated by some other means. The fingerprint is how
 two parties compare a policy without comparing the document: one value, in a contract annex

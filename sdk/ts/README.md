@@ -237,6 +237,32 @@ interface Result {
 }
 ```
 
+## The policy fingerprint (unreleased; next minor version)
+
+The policy has to reach you through a channel the issuer cannot change afterwards. Comparing
+the whole document is not something anyone does; comparing its **fingerprint** is
+([ADR-036](https://github.com/nucleoledger/nucleo/blob/main/docs/adr/ADR-036-huella-de-la-politica.md),
+PROTOCOL 0.10-draft §3.4): 64 hex digits that the issuer puts in a signed annex of your
+contract. It depends only on the policy's content, not on whitespace or member order.
+
+```js
+import { policyFingerprint, groupFingerprint, verifyReceipt } from "@nucleoledger/verify";
+
+const h = await policyFingerprint(policyText);   // "78f7432a5e64…71a40528"; throws on an invalid policy
+console.log(groupFingerprint(h));                // "78f7432a 5e649461 … 71a40528"
+
+// Pin the fingerprint from the annex in your configuration: if someone swaps the policy,
+// receipts stop verifying.
+const r = await verifyReceipt(receipt, policy, { expectedPolicyFingerprint: "78f7432a 5e649461 …" });
+r.policyFingerprint;   // always present when the policy is valid
+r.reasons[0];          // "policy_fingerprint_mismatch" when it does not match
+```
+
+`expectedPolicyFingerprint` accepts the value as copied from a PDF —spaces, tabs, line breaks
+and no-break spaces (U+00A0, U+202F) between digits, either case—; anything else makes the
+receipt invalid with a reason that says so (`verifyReceipt` still never throws).
+`normalizeFingerprint` applies that rule on its own.
+
 ## The post-quantum signature: `logMLDSA`
 
 Every checkpoint the log signs carries an additional ML-DSA-44 signature (ADR-007). This

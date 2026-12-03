@@ -17,7 +17,8 @@ se indica que es `main`. PHP 8.2 con el SDK del repositorio.
 ## Lo mínimo, en una lista
 
 - [ ] Un **testigo que no controles tú**, detrás de TLS (§1).
-- [ ] La **política** publicada por un canal que no sea el tuyo, con su hash anclado (§2).
+- [ ] La **política** entregada por un canal que no sea el tuyo, con su **huella** en un anexo
+      del contrato firmado con tu firma electrónica (§2, ADR-036).
 - [ ] La **passphrase** fuera de `/home` y de las copias del ledger, con su propio respaldo (§3).
 - [ ] Un hosting que cumpla los **requisitos** —`proc_open`, sin `noexec`, `ext-sodium` y
       memoria virtual suficiente— (§4).
@@ -221,19 +222,55 @@ que tú no puedas cambiar después**. Si solo está en tu web, quien controle tu
 qué se verifica. Canales que sirven: el anexo de un contrato, el correo de la contraparte,
 el expediente del contador o la notaría.
 
-### Anclar su hash
+### La huella, en un anexo firmado (desde 0.7)
+
+Comparar la política entera —cientos o miles de caracteres— no lo hace nadie. Se compara su
+**huella** ([ADR-036](adr/ADR-036-huella-de-la-politica.md), PROTOCOL §3.4): 64 cifras que
+identifican el contenido de la política, se escriba con la sangría que se escriba.
 
 ```bash
-sha256sum politica.json > politica.sha256      # tú, al publicarla
-sha256sum -c politica.sha256                   # la contraparte, con la que recibió
+nucleo policy fingerprint --policy-file politica.json
 ```
 
-El hash va **en el contrato** (o en el documento que ya firméis): así, la política que se
-use para verificar tiene que ser byte a byte la que se acordó. Se ancla **el fichero
-exacto**: un espacio de más cambia el hash.
+```
+huella de la política: 78f7432a 5e649461 bfbd2229 5d63d36a 9d71e028 9560addd 3fb80f02 71a40528
+  Compárala con la del anexo de tu contrato, firmado por el emisor. Cualquier cambio de
+  la política la cambia, y la nueva se vuelve a confirmar por ese canal (ADR-036).
+```
 
-Comprobado: la política buena da `politica.json: OK`; la misma con la clave de un testigo
-cambiada da `FAILED` y `sha256sum` sale con 1.
+**El canal: un anexo del contrato firmado con tu firma electrónica**, el mismo certificado
+`.p12` con el que firmas tus comprobantes para el SRI. Todo emisor de facturas electrónicas en
+Ecuador ya tiene uno, tiene validez legal y no depende de nadie más: es el medio autenticado
+que pide el protocolo, y ya existe. Pon en el anexo la huella completa, los ocho grupos, y
+fírmalo con la herramienta con la que ya firmas documentos. Tu web, la firma de tus correos o
+el RIDE pueden repetirla **como ayuda**, nunca como el canal: los controlas tú, igual que la
+política, así que no autentican nada.
+
+Lo que hace la contraparte con ella:
+
+- **Con la CLI**: `nucleo verify-receipt --receipt R --policy-file P --expect-fingerprint
+  "<la huella del anexo>"`. Si la política no es la del anexo, el recibo no vale (código 2,
+  motivo `policy_fingerprint_mismatch`), aunque sus firmas cuadren con esa política. La huella
+  se puede pegar como venga del PDF: con espacios, saltos de línea o espacios no separables.
+- **Con el SDK**, en su ERP: la opción `expectedPolicyFingerprint` de `verifyReceipt` (TS) o de
+  `Verifier::verify` (PHP), puesta en su configuración. Si alguien le cambia la política, deja
+  de verificar.
+- **Con la página** (`web/verify/`): el campo «huella esperada», que se rellena solo desde el
+  enlace con `#huella=<la huella>` al final. La contraparte guarda **ese enlace en sus
+  marcadores** una vez, y la página dice «coincide» o «NO coincide» en cada recibo, sin guardar
+  nada en el navegador. Una página manipulada puede mentir: para eso, una copia guardada en
+  disco, o la CLI o el SDK.
+
+**Cuando cambia la política, cambia la huella**, y eso es lo que tiene que pasar: un testigo
+más o menos, otro `quorum`, una rotación de la clave de supresión, o `sync` añadiendo
+`logMLDSAKey` o `signerKey` a tu fichero —lo dice: «huella de tu fichero de política …
+huella de la política propuesta …»—. Cada política nueva va con **un anexo nuevo firmado**
+con su huella, y la contraparte no la usa hasta comparar las dos. Nunca la huella nueva por el
+mismo correo que trae la política nueva: llegadas juntas, una no autentica a la otra.
+
+Antes de 0.7 se anclaba el `sha256sum` del fichero exacto. Sigue sirviendo, pero un espacio
+de más lo cambia y no dice nada de si la política es válida; la huella sí: solo la tiene una
+política válida, y no depende de cómo esté escrita.
 
 ### Úsala en todos los comandos
 
@@ -279,8 +316,9 @@ dos salidas:
    php -r '$p = json_decode(file_get_contents("politica.json"), true, 512, JSON_THROW_ON_ERROR); unset($p["logMLDSAKey"], $p["retiredErasureKeys"]); file_put_contents("politica-sdk04.json", json_encode($p, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");'
    ```
 
-   La copia recortada **no tiene el hash anclado** en el contrato (§2, «Anclar su hash»):
-   el hash se comprueba sobre la política recibida, y la copia es solo para el SDK 0.4. Es lo
+   La copia recortada es **otra política, con otra huella** (§2, «La huella, en un anexo
+   firmado»): la huella del anexo se compara con la política recibida, y la copia es solo
+   para el SDK 0.4, que no calcula huellas. Es lo
    que hace hoy el ejemplo `examples/erp-node`, que sigue en el SDK 0.4 hasta la 0.5.
 
 Comprobado el 2026-11-15 con `main`: los dos SDK 0.4, el de npm y el de PHP del tag
@@ -497,8 +535,8 @@ cuando se pierde el umbral de sus tarjetas o cuando se sospecha que alguien lo r
 
    Si una supresión vieja sale como `SUPRESIÓN SIN AUTORIZACIÓN VÁLIDA`, el corte está mal
    copiado: no la repartas.
-5. **Repartirla y anclar su hash** como la primera (§2), a todos los que reconcilian y a las
-   contrapartes. Quien siga con la política vieja seguirá contando lo que firme la clave
+5. **Repartirla con su huella nueva** en un anexo firmado, como la primera (§2), a todos los
+   que reconcilian y a las contrapartes: la rotación cambia la huella. Quien siga con la política vieja seguirá contando lo que firme la clave
    vieja; quien tenga la nueva, no. Las contrapartes con el SDK 0.4 necesitan el SDK 0.5
    para leerla (§2, «Contrapartes en el SDK 0.4»).
 
@@ -720,7 +758,10 @@ y lo da por `"faltante"`, con código 2. Falla cerrado, pero con un nombre equiv
 
 | | |
 |---|---|
-| **Ejecutado** | la rotación de la clave de supresión y la regularización (§3), con `main`, y las contrapartes en el SDK 0.4 (§2); la unidad systemd del testigo (verificada y levantada), `sync` por HTTPS a través de Caddy, el respaldo y la restauración del testigo, la recuperación con un testigo nuevo y los recibos viejos y nuevos verificando, el anclaje del hash de la política, la pérdida de la passphrase y su sustitución con dos tarjetas (`restore --new-passphrase-file`, con una copia del ledger de antes del cambio), `proc_open`, `noexec`, `ext-sodium`, los umbrales de memoria virtual y los picos de memoria real, el `memory_limit` de PHP, y la alarma de frescura |
+| **Ejecutado** | la rotación de la clave de supresión y la regularización (§3), con `main`, y las contrapartes en el SDK 0.4 (§2); la unidad systemd del testigo (verificada y levantada), `sync` por HTTPS a través de Caddy, el respaldo y la restauración del testigo, la recuperación con un testigo nuevo y los recibos viejos y nuevos verificando, el anclaje del hash de la política y, desde el
+Sprint 47, su huella —`nucleo policy fingerprint`, `verify-receipt --expect-fingerprint` con la
+huella buena (código 0) y con otra (código 2, `policy_fingerprint_mismatch`), y la página con
+`#huella=` en «coincide» y «NO coincide»—, la pérdida de la passphrase y su sustitución con dos tarjetas (`restore --new-passphrase-file`, con una copia del ledger de antes del cambio), `proc_open`, `noexec`, `ext-sodium`, los umbrales de memoria virtual y los picos de memoria real, el `memory_limit` de PHP, y la alarma de frescura |
 | **No ejecutado aquí** | lo que exige root (`useradd`, `install -o`, `update-ca-certificates`, una unidad de sistema como tal), el certificado ACME de un dominio público, un límite de memoria **real** por cgroups, y la regla de permisos del `Sealer` en un PHP de Linux (lo cubre el CI) |
 
 Cuatro fallos salieron de escribir esta guía y están arreglados en el mismo sprint:
