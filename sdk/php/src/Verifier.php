@@ -19,12 +19,19 @@ final class Verifier
      * verify acepta la política como objeto Policy, como array (la que un integrador
      * escribe en código) o como texto (la que llega en un fichero).
      *
+     * $options['expectedPolicyFingerprint'] es la huella de la política que dice el contrato
+     * (ADR-036): si no coincide, el recibo NO vale, con el motivo
+     * Policy::FINGERPRINT_MISMATCH, aunque todas sus firmas verifiquen con esa política. Se
+     * normaliza como dice PROTOCOL §3.4; mal formada, el recibo no vale con un motivo que lo
+     * dice (verify no lanza).
+     *
      * @param Policy|array|string $policy
+     * @param array{expectedPolicyFingerprint?: string} $options
      */
-    public static function verify(string $receipt, $policy): Result
+    public static function verify(string $receipt, $policy, array $options = []): Result
     {
         try {
-            return self::run($receipt, $policy);
+            return self::conHuella(self::run($receipt, $policy), $policy, $options);
         } catch (\Throwable $e) {
             // Red de seguridad. Si algo dentro lanza pese a todo, quien llama recibe un
             // veredicto negativo con la razón, no una excepción. La promesa de esta
@@ -34,6 +41,39 @@ final class Verifier
             $r->reasons = [sprintf('error inesperado al verificar: %s', $e->getMessage())];
             return $r;
         }
+    }
+
+    /**
+     * conHuella añade al resultado la huella de la política y, con una huella esperada, la
+     * compara. La huella sale de la JCS que guardó el lector (ADR-036, aceptación 4).
+     *
+     * @param Policy|array|string $policy
+     */
+    private static function conHuella(Result $r, $policy, array $options): Result
+    {
+        $huella = null;
+        try {
+            $huella = self::asPolicy($policy)->getFingerprint();
+        } catch (VerifyError $e) {
+            // Política inválida: no tiene huella, y el resultado ya lo dice.
+        }
+        $r->policyFingerprint = $huella;
+        if (!array_key_exists('expectedPolicyFingerprint', $options)) {
+            return $r;
+        }
+        $fuera = new Result();
+        $fuera->policyFingerprint = $huella;
+        try {
+            $esperada = Policy::normalizeFingerprint((string) $options['expectedPolicyFingerprint']);
+        } catch (\InvalidArgumentException $e) {
+            $fuera->reasons = ['expectedPolicyFingerprint no es una huella: ' . $e->getMessage()];
+            return $fuera;
+        }
+        if ($huella === $esperada) {
+            return $r;
+        }
+        $fuera->reasons = array_merge([Policy::FINGERPRINT_MISMATCH], $r->valid ? [] : $r->reasons);
+        return $fuera;
     }
 
     /** @param Policy|array|string $policy */

@@ -48,8 +48,17 @@ final class Result
     public ?string $logMLDSA = null;
     /** logMLDSANote es el motivo de "present-unverified", para enseñarlo con el estado. */
     public ?string $logMLDSANote = null;
-    /** @var string[] reasons explica, en español, por qué falla */
+    /**
+     * @var string[] reasons explica, en español, por qué falla. Con una huella esperada que
+     * no coincide, su primer elemento es Policy::FINGERPRINT_MISMATCH
+     * ("policy_fingerprint_mismatch", el mismo en la CLI y en TypeScript).
+     */
     public array $reasons = [];
+    /**
+     * policyFingerprint es la huella de la política con la que se verificó (ADR-036): 64
+     * cifras hexadecimales, valga o no el recibo; null si la política no es válida.
+     */
+    public ?string $policyFingerprint = null;
     /** @var array{origin: string, size: string, rootHash: string}|null */
     public ?array $checkpoint = null;
     /** blockSignatureVerified dice si la firma del bloque verifica con signer_pubkey. */

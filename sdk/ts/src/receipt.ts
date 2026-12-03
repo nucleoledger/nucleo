@@ -13,7 +13,7 @@ import { isCanonicalJCS } from "./jcs.js";
 import { leafHash, verifyInclusion } from "./merkle.js";
 import { ALG_COSIGNATURE_V1, ALG_ED25519, keyId, parseNote, type Note } from "./note.js";
 import { parseProof, type TlogProof } from "./proof.js";
-import { validatePolicy, type Policy } from "./policy.js";
+import { huellaDe, normalizeFingerprint, POLICY_FINGERPRINT_MISMATCH, validatePolicy, type Policy } from "./policy.js";
 
 /** MAGIC es la primera línea de un recibo. */
 /**
@@ -176,8 +176,19 @@ export interface Result {
    * fija. null en los demás casos.
    */
   logMLDSANote: string | null;
-  /** reasons explica, en español, por qué falla. Vacío si valid. */
+  /**
+   * reasons explica, en español, por qué falla. Vacío si valid. Con una huella esperada que
+   * no coincide (VerifyOptions), su primer elemento es el literal POLICY_FINGERPRINT_MISMATCH
+   * —"policy_fingerprint_mismatch", el mismo en la CLI y en PHP—, y le siguen los motivos del
+   * recibo si tampoco verifica.
+   */
   reasons: string[];
+  /**
+   * policyFingerprint es la huella de la política con la que se verificó (ADR-036, PROTOCOL
+   * 0.10-draft §3.4): 64 cifras hexadecimales, valga o no el recibo; null si la política no
+   * es válida. Para compararla con la del anexo del contrato.
+   */
+  policyFingerprint: string | null;
   /** checkpoint es el que respalda el recibo, si se pudo leer. */
   checkpoint: { origin: string; size: string; rootHash: string } | null;
   /**
@@ -230,9 +241,9 @@ interface Parsed {
  * obliga a envolver cada llamada en un try, y basta un olvido para que un
  * recibo malo parezca bueno.
  */
-export async function verifyReceipt(receipt: string, policy: Policy): Promise<Result> {
+export async function verifyReceipt(receipt: string, policy: Policy, options: VerifyOptions = {}): Promise<Result> {
   try {
-    return await verificar(receipt, policy);
+    return await conHuella(await verificar(receipt, policy), policy, options);
   } catch (e) {
     // Red de seguridad. Si algo dentro lanza pese a todo —un fallo de
     // WebCrypto, un caso que no se previó—, quien llama recibe un veredicto
@@ -254,8 +265,67 @@ export async function verifyReceipt(receipt: string, policy: Policy): Promise<Re
       logMLDSANote: null,
       reasons: [`error inesperado al verificar: ${mensaje(e)}`],
       checkpoint: null,
+      policyFingerprint: null,
     };
   }
+}
+
+/** VerifyOptions son las opciones de verifyReceipt. */
+export interface VerifyOptions {
+  /**
+   * expectedPolicyFingerprint es la huella de la política que dice el contrato (ADR-036).
+   * Si se da y la de la política no coincide, el recibo NO vale, con el motivo
+   * POLICY_FINGERPRINT_MISMATCH, aunque todas sus firmas verifiquen con esa política. Es lo
+   * que protege a un ERP: fija aquí la huella del anexo y, si alguien le cambia la política,
+   * deja de verificar. Se normaliza como dice PROTOCOL §3.4; mal formada, el recibo no vale
+   * con un motivo que lo dice (verifyReceipt no lanza).
+   */
+  expectedPolicyFingerprint?: string;
+}
+
+/** invalido es un Result que no vale, con estos motivos y esta huella. */
+function invalido(reasons: string[], policyFingerprint: string | null): Result {
+  return {
+    valid: false,
+    declaredTime: null,
+    provableTime: null,
+    blockIndex: null,
+    blockSignatureVerified: null,
+    receiptSignatureVerified: null,
+    recipient: null,
+    cosigners: [],
+    ignoredSignatures: [],
+    signerPubKey: null,
+    logAdditionalSignatures: 0,
+    logMLDSA: null,
+    logMLDSANote: null,
+    reasons,
+    checkpoint: null,
+    policyFingerprint,
+  };
+}
+
+/**
+ * conHuella añade al resultado la huella de la política y, con una huella esperada, la
+ * compara. La huella sale de la JCS que guardó el lector (ADR-036, aceptación 4).
+ */
+async function conHuella(r: Result, policy: Policy, options: VerifyOptions): Promise<Result> {
+  let huella: string | null = null;
+  try {
+    huella = await huellaDe(policy);
+  } catch {
+    // Política inválida: no tiene huella, y el resultado ya lo dice.
+  }
+  const out: Result = { ...r, policyFingerprint: huella };
+  if (options.expectedPolicyFingerprint === undefined) return out;
+  let esperada: string;
+  try {
+    esperada = normalizeFingerprint(options.expectedPolicyFingerprint);
+  } catch (e) {
+    return invalido([`expectedPolicyFingerprint no es una huella: ${mensaje(e)}`], huella);
+  }
+  if (huella === esperada) return out;
+  return invalido([POLICY_FINGERPRINT_MISMATCH, ...(r.valid ? [] : r.reasons)], huella);
 }
 
 /** ClavesDePolitica es la política ya convertida a bytes. */
@@ -340,6 +410,7 @@ async function verificar(receipt: string, policy: Policy): Promise<Result> {
     logMLDSANote: null,
     reasons: [...reasons, why],
     checkpoint: null,
+    policyFingerprint: null,
   });
 
   let p: Parsed;
@@ -567,6 +638,7 @@ async function verificar(receipt: string, policy: Policy): Promise<Result> {
     logMLDSA,
     logMLDSANote,
     reasons,
+    policyFingerprint: null,
     checkpoint: {
       origin: p.checkpoint.origin,
       size: p.checkpoint.size.toString(),

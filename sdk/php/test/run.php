@@ -339,6 +339,72 @@ comprueba(
 );
 
 // ---------------------------------------------------------------- no lanza nunca
+grupo('la huella de la política (testdata/vectors/policy-fingerprint, ADR-036)');
+// Lo esperado se LEE de los vectores, que calcula generar.py con una JCS independiente y
+// hashlib: nada se recalcula con el código bajo prueba.
+$huellas = leerJSON($vectores . '/policy-fingerprint/fingerprint.json');
+igual('huella: requires', '0.10-draft', $huellas['requires']);
+igual('huella: casos', 47, count($huellas['cases']));
+foreach ($huellas['cases'] as $c) {
+    if (!$c['valid']) {
+        $motivo = null;
+        try {
+            Policy::fingerprint($c['text']);
+        } catch (VerifyError $e) {
+            $motivo = $e->reason;
+        }
+        igual('huella ' . $c['name'] . ': inválida, sin huella', $c['reason'], $motivo);
+        continue;
+    }
+    try {
+        $pol = Policy::fromText($c['text']);
+        igual('huella ' . $c['name'], $c['fingerprint'], Policy::fingerprint($c['text']));
+        igual('jcs ' . $c['name'], $c['jcs'], $pol->canonical());
+    } catch (VerifyError $e) {
+        comprueba('huella ' . $c['name'], false, $e->getMessage());
+    }
+}
+$norm = leerJSON($vectores . '/policy-fingerprint/normalizacion.json');
+igual('normalización: casos', 25, count($norm['cases']));
+foreach ($norm['cases'] as $c) {
+    try {
+        $n = Policy::normalizeFingerprint($c['input']);
+        comprueba('normaliza ' . $c['name'], $c['valid'] && $n === $c['normalized'], 'dio ' . $n);
+    } catch (InvalidArgumentException $e) {
+        comprueba('normaliza ' . $c['name'], !$c['valid'], $e->getMessage());
+    }
+}
+igual('groupFingerprint', '9c2dbd81 5a5c2a1a efbd5d22 db3f81c9 282e7d0d de32c90c 664ea4b2 c5a4463a',
+    Policy::groupFingerprint('9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a'));
+
+// verify y la huella esperada (ADR-036, aceptación 2). La huella de la política de
+// valido-1-cosignature, calculada FUERA del código con la receta de ADR-036.
+$huellaBuena = '78f7432a5e649461bfbd22295d63d36a9d71e0289560addd3fb80f0271a40528';
+$vb = leerJSON($vectores . '/receipt/valido-1-cosignature.json');
+$vm = leerJSON($vectores . '/receipt/invalido-cosignature-duplicada.json');
+$pb = politicaDelVector($vb['policy'], false);
+$r = Verifier::verify($vb['receipt'], $pb);
+comprueba('verify: policyFingerprint en el resultado', $r->valid && $r->policyFingerprint === $huellaBuena, (string) $r->policyFingerprint);
+$r = Verifier::verify($vb['receipt'], Policy::fromText(json_encode($pb)));
+igual('verify: policyFingerprint de una Policy leída', $huellaBuena, $r->policyFingerprint);
+$tecleada = strtoupper(substr($huellaBuena, 0, 32)) . "\n" . substr($huellaBuena, 32, 8) . "\xC2\xA0" . substr($huellaBuena, 40);
+$r = Verifier::verify($vb['receipt'], $pb, ['expectedPolicyFingerprint' => $tecleada]);
+comprueba('verify: con la huella esperada copiada de un PDF, vale', $r->valid, implode(' | ', $r->reasons));
+$r = Verifier::verify($vb['receipt'], $pb, ['expectedPolicyFingerprint' => str_repeat('0', 64)]);
+comprueba('verify: con otra huella, policy_fingerprint_mismatch',
+    !$r->valid && $r->reasons === ['policy_fingerprint_mismatch'] && $r->policyFingerprint === $huellaBuena && $r->blockIndex === null,
+    json_encode($r->reasons));
+$r = Verifier::verify($vm['receipt'], politicaDelVector($vm['policy'], false), ['expectedPolicyFingerprint' => str_repeat('0', 64)]);
+comprueba('verify: recibo malo y huella distinta, los dos motivos',
+    !$r->valid && count($r->reasons) === 2 && $r->reasons[0] === Policy::FINGERPRINT_MISMATCH, json_encode($r->reasons));
+foreach (['1234', substr($huellaBuena, 0, 16), '0x' . substr($huellaBuena, 2), substr($huellaBuena, 0, 32) . '-' . substr($huellaBuena, 32)] as $mal) {
+    $r = Verifier::verify($vb['receipt'], $pb, ['expectedPolicyFingerprint' => $mal]);
+    comprueba('verify: huella esperada mal formada (' . $mal . ')',
+        !$r->valid && str_contains($r->reasons[0] ?? '', 'no es una huella') && !in_array(Policy::FINGERPRINT_MISMATCH, $r->reasons, true));
+}
+$r = Verifier::verify($vb['receipt'], array_merge($pb, ['quorum' => 0]));
+comprueba('verify: política inválida, policyFingerprint null', !$r->valid && $r->policyFingerprint === null);
+
 grupo('el verificador no lanza con ninguna entrada');
 $politica = politicaDelVector(leerJSON($vectores . '/receipt/valido-1-cosignature.json')['policy']);
 $basura = [

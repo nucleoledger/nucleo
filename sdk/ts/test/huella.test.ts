@@ -1,0 +1,180 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it } from "vitest";
+import {
+  groupFingerprint,
+  normalizeFingerprint,
+  parsePolicyText,
+  policyCanonical,
+  policyFingerprint,
+  PolicyError,
+  POLICY_FINGERPRINT_MISMATCH,
+  verifyReceipt,
+  type Policy,
+} from "../src/index.js";
+import { readJSON } from "./vectors.js";
+
+// La huella de la política (ADR-036, PROTOCOL 0.10-draft §3.4). Lo esperado se LEE de
+// testdata/vectors/policy-fingerprint/, que calcula generar.py con una JCS independiente y
+// hashlib: nada se recalcula con el código bajo prueba. Por la biblioteca Y por el bundle que
+// carga la página.
+
+interface CasoHuella {
+  name: string;
+  text: string;
+  valid: boolean;
+  jcs?: string;
+  fingerprint: string | null;
+  reason?: string;
+}
+
+interface CasoNormalizacion {
+  name: string;
+  input: string;
+  valid: boolean;
+  normalized: string | null;
+}
+
+const huellas = readJSON<{ requires: string; cases: CasoHuella[] }>("policy-fingerprint", "fingerprint.json");
+const normalizacion = readJSON<{ cases: CasoNormalizacion[] }>("policy-fingerprint", "normalizacion.json");
+
+const here = dirname(fileURLToPath(import.meta.url));
+const bundlePath = join(here, "..", "..", "..", "web", "verify", "nucleo-verify.js");
+
+function loadBundle(): Record<string, unknown> {
+  const sandbox: Record<string, unknown> = { crypto: globalThis.crypto, console, TextEncoder, TextDecoder, atob, btoa };
+  sandbox["globalThis"] = sandbox;
+  runInNewContext(readFileSync(bundlePath, "utf8"), sandbox, { filename: "nucleo-verify.js" });
+  return sandbox["NucleoVerify"] as Record<string, unknown>;
+}
+
+type Api = {
+  policyFingerprint: (t: string) => Promise<string>;
+  normalizeFingerprint: (s: string) => string;
+};
+
+const apis: Array<[string, Api]> = [
+  ["biblioteca", { policyFingerprint, normalizeFingerprint }],
+  ["bundle", loadBundle() as unknown as Api],
+];
+
+describe("los vectores de la huella", () => {
+  it("son los de 0.10-draft, 47 casos", () => {
+    expect(huellas.requires).toBe("0.10-draft");
+    expect(huellas.cases.length).toBe(47);
+    expect(normalizacion.cases.length).toBe(25);
+  });
+
+  for (const [quien, api] of apis) {
+    for (const c of huellas.cases) {
+      it(`${quien}: ${c.name}`, async () => {
+        if (!c.valid) {
+          // Una política inválida no tiene huella: el error de la política, con su motivo.
+          let err: unknown;
+          try {
+            await api.policyFingerprint(c.text);
+          } catch (e) {
+            err = e;
+          }
+          expect(err, "una política inválida dio huella").toBeDefined();
+          expect((err as { reason?: string }).reason).toBe(c.reason);
+          return;
+        }
+        expect(await api.policyFingerprint(c.text)).toBe(c.fingerprint);
+        if (quien === "biblioteca") expect(policyCanonical(parsePolicyText(c.text))).toBe(c.jcs);
+      });
+    }
+    for (const c of normalizacion.cases) {
+      it(`${quien}: normaliza ${c.name}`, () => {
+        if (!c.valid) {
+          expect(() => api.normalizeFingerprint(c.input)).toThrow(/huella mal formada/);
+          return;
+        }
+        expect(api.normalizeFingerprint(c.input)).toBe(c.normalized);
+      });
+    }
+  }
+
+  it("una política inválida lanza PolicyError", async () => {
+    const c = huellas.cases.find((x) => !x.valid)!;
+    await expect(policyFingerprint(c.text)).rejects.toBeInstanceOf(PolicyError);
+  });
+
+  it("groupFingerprint da los ocho grupos de ADR-036", () => {
+    expect(groupFingerprint("9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a")).toBe(
+      "9c2dbd81 5a5c2a1a efbd5d22 db3f81c9 282e7d0d de32c90c 664ea4b2 c5a4463a",
+    );
+  });
+});
+
+// La política de valido-1-cosignature y su huella, calculada FUERA del código: la receta de
+// ADR-036 (python3 con la JCS independiente y sha256sum) sobre ese documento.
+interface VectorRecibo {
+  receipt: string;
+  policy: { origin: string; log_key: string; signer_key: string; witnesses: Record<string, string>; quorum: number };
+}
+const bueno = readJSON<VectorRecibo>("receipt", "valido-1-cosignature.json");
+const malo = readJSON<VectorRecibo>("receipt", "invalido-cosignature-duplicada.json");
+const HUELLA_BUENA = "78f7432a5e649461bfbd22295d63d36a9d71e0289560addd3fb80f0271a40528";
+
+function politica(v: VectorRecibo): Policy {
+  return {
+    origin: v.policy.origin,
+    logKey: v.policy.log_key,
+    signerKey: v.policy.signer_key,
+    witnesses: v.policy.witnesses,
+    quorum: v.policy.quorum,
+  };
+}
+
+describe("verifyReceipt y la huella esperada (ADR-036, aceptación 2)", () => {
+  const texto = JSON.stringify(politica(bueno));
+  const NBSP = String.fromCharCode(0xa0);
+
+  it("policyFingerprint va en el resultado, de un objeto y de un texto leído", async () => {
+    const r1 = await verifyReceipt(bueno.receipt, politica(bueno));
+    expect(r1.valid).toBe(true);
+    expect(r1.policyFingerprint).toBe(HUELLA_BUENA);
+    const r2 = await verifyReceipt(bueno.receipt, parsePolicyText(texto));
+    expect(r2.policyFingerprint).toBe(HUELLA_BUENA);
+  });
+
+  it("con la huella esperada, escrita como se copia de un PDF, vale", async () => {
+    const tecleada = HUELLA_BUENA.slice(0, 32).toUpperCase() + "\n" + HUELLA_BUENA.slice(32, 40) + NBSP + HUELLA_BUENA.slice(40);
+    const r = await verifyReceipt(bueno.receipt, politica(bueno), { expectedPolicyFingerprint: tecleada });
+    expect(r.valid, r.reasons.join(" | ")).toBe(true);
+  });
+
+  it("con otra huella no vale, con policy_fingerprint_mismatch", async () => {
+    const r = await verifyReceipt(bueno.receipt, politica(bueno), { expectedPolicyFingerprint: "0".repeat(64) });
+    expect(r.valid).toBe(false);
+    expect(r.reasons).toEqual([POLICY_FINGERPRINT_MISMATCH]);
+    expect(POLICY_FINGERPRINT_MISMATCH).toBe("policy_fingerprint_mismatch");
+    expect(r.policyFingerprint).toBe(HUELLA_BUENA);
+    expect(r.blockIndex).toBeNull();
+  });
+
+  it("un recibo que tampoco verifica da los dos motivos", async () => {
+    const r = await verifyReceipt(malo.receipt, politica(malo), { expectedPolicyFingerprint: "0".repeat(64) });
+    expect(r.valid).toBe(false);
+    expect(r.reasons[0]).toBe(POLICY_FINGERPRINT_MISMATCH);
+    expect(r.reasons.length).toBe(2);
+  });
+
+  it("una huella esperada mal formada no vale, sin lanzar", async () => {
+    for (const mal of ["1234", HUELLA_BUENA.slice(0, 16), "0x" + HUELLA_BUENA.slice(2), HUELLA_BUENA.slice(0, 32) + "-" + HUELLA_BUENA.slice(32)]) {
+      const r = await verifyReceipt(bueno.receipt, politica(bueno), { expectedPolicyFingerprint: mal });
+      expect(r.valid).toBe(false);
+      expect(r.reasons[0]).toContain("no es una huella");
+      expect(r.reasons).not.toContain(POLICY_FINGERPRINT_MISMATCH);
+    }
+  });
+
+  it("con una política inválida, policyFingerprint es null", async () => {
+    const r = await verifyReceipt(bueno.receipt, { ...politica(bueno), quorum: 0 });
+    expect(r.valid).toBe(false);
+    expect(r.policyFingerprint).toBeNull();
+  });
+});

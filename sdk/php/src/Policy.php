@@ -54,6 +54,29 @@ final class Policy
     public array $witnesses;
     public int $quorum;
 
+    /**
+     * canonical es la JCS del árbol JSON que validó el lector, guardada al leer: de ahí, y
+     * solo de ahí, sale la huella (ADR-036, aceptación 4). Nunca se vuelve a serializar el
+     * objeto: el modelo ya no es el documento.
+     */
+    private string $canonical = '';
+
+    /** FINGERPRINT_LABEL es la etiqueta de separación de dominio, con su salto de línea. */
+    public const FINGERPRINT_LABEL = "nucleoledger.com/policy-fingerprint@v1\n";
+
+    /**
+     * FINGERPRINT_MISMATCH es el motivo, en Result::$reasons, de un recibo cuya política no
+     * tiene la huella esperada. El mismo literal en la CLI y en TypeScript.
+     */
+    public const FINGERPRINT_MISMATCH = 'policy_fingerprint_mismatch';
+
+    /**
+     * SEPARADORES son los únicos caracteres que se quitan de una huella tecleada (enmienda
+     * de ADR-036 del 2026-12-02), en UTF-8: espacio, tabulador, LF, CR, U+00A0 y U+202F. No
+     * es \s ni ctype_space; Go y TypeScript quitan estos mismos seis.
+     */
+    private const SEPARADORES = [" ", "\t", "\n", "\r", "\u{00A0}", "\u{202F}"];
+
     private function __construct(string $origin, string $logKey, ?string $signerKey, ?string $erasureKey, ?array $retiredErasureKeys, ?string $logMLDSAKey, array $witnesses, int $quorum)
     {
         $this->origin = $origin;
@@ -99,7 +122,103 @@ final class Policy
         if (!$p->atEnd()) {
             throw new VerifyError(sprintf('hay contenido después del objeto (posición %d)', $p->pos()), 'trailing');
         }
-        return self::build($obj);
+        $pol = self::build($obj);
+        // Solo de un documento ya válido: una política rechazada no tiene huella.
+        $pol->canonical = self::jcsDelArbol($obj);
+        return $pol;
+    }
+
+    /**
+     * fingerprint lee y valida el TEXTO de una política y devuelve su huella (ADR-036,
+     * PROTOCOL 0.10-draft §3.4): 64 cifras hexadecimales en minúsculas. Lanza VerifyError si
+     * la política no es válida: una política inválida no tiene huella.
+     */
+    public static function fingerprint(string $text): string
+    {
+        return self::fromText($text)->getFingerprint();
+    }
+
+    /** getFingerprint es la huella de esta política, de la JCS que guardó el lector. */
+    public function getFingerprint(): string
+    {
+        return hash('sha256', self::FINGERPRINT_LABEL . $this->canonical);
+    }
+
+    /** canonical devuelve la JCS de esta política: lo que se resume tras la etiqueta. */
+    public function canonical(): string
+    {
+        return $this->canonical;
+    }
+
+    /**
+     * normalizeFingerprint normaliza una huella tecleada (PROTOCOL §3.4): quita los seis
+     * separadores, pasa A–F a minúsculas y exige exactamente 64 de [0-9a-f]. Lanza
+     * \InvalidArgumentException si no: es un error de uso, nunca un «no coincide».
+     */
+    public static function normalizeFingerprint(string $s): string
+    {
+        $sin = str_replace(self::SEPARADORES, '', $s);
+        $out = strtr($sin, 'ABCDEF', 'abcdef');
+        if (preg_match('/\A[0-9a-f]*\z/', $out) !== 1) {
+            throw new \InvalidArgumentException('huella mal formada: lleva caracteres que no son cifras hexadecimales ni separadores');
+        }
+        if (strlen($out) !== 64) {
+            throw new \InvalidArgumentException(sprintf('huella mal formada: tiene %d cifras hexadecimales y una huella tiene 64', strlen($out)));
+        }
+        return $out;
+    }
+
+    /** groupFingerprint escribe una huella para personas: ocho grupos de ocho. */
+    public static function groupFingerprint(string $h): string
+    {
+        return strlen($h) === 64 ? implode(' ', str_split($h, 8)) : $h;
+    }
+
+    /**
+     * jcsDelArbol serializa en JCS (RFC 8785) el árbol del lector: miembros ordenados por
+     * unidades UTF-16, cadenas con los escapes mínimos, y los números —en una política
+     * válida, enteros naturales ≤ 2^53 − 1 que el lector ya comprobó— tal cual.
+     *
+     * @param array<int, array{nombre: string, valor: array}> $obj
+     */
+    private static function jcsDelArbol(array $obj): string
+    {
+        $unidades = static fn(string $s): array => Utf8::utf16Units(Utf8::codepoints($s) ?? []);
+        usort($obj, static fn(array $a, array $b): int => Utf8::compareUtf16($unidades($a['nombre']), $unidades($b['nombre'])));
+        $partes = [];
+        foreach ($obj as $m) {
+            $v = $m['valor'];
+            $valor = match ($v['tipo']) {
+                's' => self::jcsCadena($v['v']),
+                'n' => $v['v'],
+                'o' => self::jcsDelArbol($v['m']),
+            };
+            $partes[] = self::jcsCadena($m['nombre']) . ':' . $valor;
+        }
+        return '{' . implode(',', $partes) . '}';
+    }
+
+    /** jcsCadena escribe una cadena UTF-8 válida con los escapes de RFC 8785 §3.2.2.2. */
+    private static function jcsCadena(string $s): string
+    {
+        $out = '"';
+        $n = strlen($s);
+        for ($i = 0; $i < $n; $i++) {
+            $c = $s[$i];
+            $o = ord($c);
+            $out .= match (true) {
+                $c === '"' => '\\"',
+                $c === '\\' => '\\\\',
+                $o === 0x08 => '\\b',
+                $o === 0x0c => '\\f',
+                $o === 0x0a => '\\n',
+                $o === 0x0d => '\\r',
+                $o === 0x09 => '\\t',
+                $o < 0x20 => sprintf('\\u%04x', $o),
+                default => $c, // los bytes de un carácter no ASCII van tal cual
+            };
+        }
+        return $out . '"';
     }
 
     /**

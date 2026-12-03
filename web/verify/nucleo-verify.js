@@ -29,6 +29,8 @@ var NucleoVerify = (() => {
     MLDSA44_SIGNATURE_SIZE: () => MLDSA44_SIGNATURE_SIZE,
     NO_IMPLEMENTA_MLDSA: () => NO_IMPLEMENTA_MLDSA,
     NO_PROVABLE_TIME: () => NO_PROVABLE_TIME,
+    POLICY_FINGERPRINT_LABEL: () => POLICY_FINGERPRINT_LABEL,
+    POLICY_FINGERPRINT_MISMATCH: () => POLICY_FINGERPRINT_MISMATCH,
     PolicyError: () => PolicyError,
     SEPARATOR: () => SEPARATOR,
     base64Canonical: () => base64Canonical,
@@ -36,15 +38,19 @@ var NucleoVerify = (() => {
     equal: () => equal,
     fromBase64: () => fromBase64,
     fromHex: () => fromHex,
+    groupFingerprint: () => groupFingerprint,
     keyId: () => keyId,
     leafHash: () => leafHash,
     mldsaKeyId: () => mldsaKeyId,
     nodeHash: () => nodeHash,
+    normalizeFingerprint: () => normalizeFingerprint,
     parseCheckpoint: () => parseCheckpoint,
     parseNote: () => parseNote,
     parsePolicyText: () => parsePolicyText,
     parseProof: () => parseProof,
     parseReceipt: () => parseReceipt,
+    policyCanonical: () => policyCanonical,
+    policyFingerprint: () => policyFingerprint,
     receiptText: () => receiptText,
     sha256: () => sha256,
     toBase64: () => toBase64,
@@ -601,7 +607,9 @@ time ${timestamp.toString()}
     const obj = p.objeto(1);
     p.espacios();
     if (p.i !== p.s.length) throw errLector("detr\xE1s", [], `hay contenido despu\xE9s del objeto (posici\xF3n ${p.i})`);
-    return construir(obj);
+    const out = construir(obj);
+    JCS_DE_POLITICA.set(out, jcsDelArbol(obj));
+    return out;
   }
   var Lector2 = class {
     constructor(s) {
@@ -943,6 +951,52 @@ time ${timestamp.toString()}
   function asciiMinusculas(s) {
     return s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
   }
+  var JCS_DE_POLITICA = /* @__PURE__ */ new WeakMap();
+  function jcsDelArbol(obj) {
+    const miembros = [...obj].sort((a, b) => compareUTF16(a.nombre, b.nombre));
+    return "{" + miembros.map((m) => escapar(m.nombre) + ":" + jcsDelValor(m.valor)).join(",") + "}";
+  }
+  function jcsDelValor(v) {
+    switch (v.tipo) {
+      case "s":
+        return escapar(v.cadena);
+      case "n":
+        return v.numero;
+      case "o":
+        return jcsDelArbol(v.miembros);
+    }
+  }
+  var POLICY_FINGERPRINT_LABEL = "nucleoledger.com/policy-fingerprint@v1\n";
+  var POLICY_FINGERPRINT_MISMATCH = "policy_fingerprint_mismatch";
+  function policyCanonical(p) {
+    const ya = JCS_DE_POLITICA.get(p);
+    if (ya !== void 0) return ya;
+    const v = validatePolicy(p);
+    return JCS_DE_POLITICA.get(v);
+  }
+  async function huellaDe(p) {
+    return toHex(await sha256(utf8(POLICY_FINGERPRINT_LABEL + policyCanonical(p))));
+  }
+  async function policyFingerprint(text) {
+    return huellaDe(parsePolicyText(text));
+  }
+  var SEPARADORES_DE_HUELLA = /* @__PURE__ */ new Set([32, 9, 10, 13, 160, 8239]);
+  function normalizeFingerprint(s) {
+    let out = "";
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (SEPARADORES_DE_HUELLA.has(c)) continue;
+      if (c >= 65 && c <= 70) out += String.fromCharCode(c + 32);
+      else if (c >= 48 && c <= 57 || c >= 97 && c <= 102) out += s[i];
+      else throw new Error(`huella mal formada: ${JSON.stringify(s[i])} no es una cifra hexadecimal ni un separador`);
+    }
+    if (out.length !== 64) throw new Error(`huella mal formada: tiene ${out.length} cifras hexadecimales y una huella tiene 64`);
+    return out;
+  }
+  function groupFingerprint(h) {
+    if (h.length !== 64) return h;
+    return h.match(/.{8}/g).join(" ");
+  }
 
   // src/receipt.ts
   var MAGIC2 = "nucleo.org/receipt@v2";
@@ -966,9 +1020,9 @@ time ${timestamp.toString()}
     "mismo un acto p\xFAblico, una certificaci\xF3n notarial ni un pronunciamiento de",
     "autoridad. Su valor probatorio lo determina un perito o un juez."
   ];
-  async function verifyReceipt(receipt, policy) {
+  async function verifyReceipt(receipt, policy, options = {}) {
     try {
-      return await verificar(receipt, policy);
+      return await conHuella(await verificar(receipt, policy), policy, options);
     } catch (e) {
       return {
         valid: false,
@@ -985,9 +1039,47 @@ time ${timestamp.toString()}
         logMLDSA: null,
         logMLDSANote: null,
         reasons: [`error inesperado al verificar: ${mensaje(e)}`],
-        checkpoint: null
+        checkpoint: null,
+        policyFingerprint: null
       };
     }
+  }
+  function invalido(reasons, policyFingerprint2) {
+    return {
+      valid: false,
+      declaredTime: null,
+      provableTime: null,
+      blockIndex: null,
+      blockSignatureVerified: null,
+      receiptSignatureVerified: null,
+      recipient: null,
+      cosigners: [],
+      ignoredSignatures: [],
+      signerPubKey: null,
+      logAdditionalSignatures: 0,
+      logMLDSA: null,
+      logMLDSANote: null,
+      reasons,
+      checkpoint: null,
+      policyFingerprint: policyFingerprint2
+    };
+  }
+  async function conHuella(r, policy, options) {
+    let huella = null;
+    try {
+      huella = await huellaDe(policy);
+    } catch {
+    }
+    const out = { ...r, policyFingerprint: huella };
+    if (options.expectedPolicyFingerprint === void 0) return out;
+    let esperada;
+    try {
+      esperada = normalizeFingerprint(options.expectedPolicyFingerprint);
+    } catch (e) {
+      return invalido([`expectedPolicyFingerprint no es una huella: ${mensaje(e)}`], huella);
+    }
+    if (huella === esperada) return out;
+    return invalido([POLICY_FINGERPRINT_MISMATCH, ...r.valid ? [] : r.reasons], huella);
   }
   function mensaje(e) {
     if (e instanceof Error) return e.message;
@@ -1043,7 +1135,8 @@ time ${timestamp.toString()}
       logMLDSA: null,
       logMLDSANote: null,
       reasons: [...reasons, why],
-      checkpoint: null
+      checkpoint: null,
+      policyFingerprint: null
     });
     let p;
     try {
@@ -1211,6 +1304,7 @@ ${id}`;
       logMLDSA,
       logMLDSANote,
       reasons,
+      policyFingerprint: null,
       checkpoint: {
         origin: p.checkpoint.origin,
         size: p.checkpoint.size.toString(),

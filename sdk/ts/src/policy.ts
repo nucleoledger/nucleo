@@ -7,7 +7,9 @@
 // la página. Los dos lectores pasan por testdata/vectors/policy/ y por el
 // diferencial.
 
-import { utf8 } from "./bytes.js";
+import { toHex, utf8 } from "./bytes.js";
+import { sha256 } from "./crypto.js";
+import { compareUTF16, escapar } from "./jcs.js";
 
 /** Policy es lo que quien verifica debe conocer de antemano. */
 export interface Policy {
@@ -168,7 +170,11 @@ export function parsePolicyText(text: string): Policy {
   const obj = p.objeto(1);
   p.espacios();
   if (p.i !== p.s.length) throw errLector("detrás", [], `hay contenido después del objeto (posición ${p.i})`);
-  return construir(obj);
+  const out = construir(obj);
+  // La JCS del árbol que acaba de validar el lector, guardada al leer: de ahí, y solo de
+  // ahí, sale la huella (ADR-036, aceptación 4). Solo de un documento ya válido.
+  JCS_DE_POLITICA.set(out, jcsDelArbol(obj));
+  return out;
 }
 
 class Lector {
@@ -563,4 +569,98 @@ export function validatePolicy(p: unknown): Policy {
 /** asciiMinusculas pasa a minúsculas solo A-Z: solo decide el texto del error. */
 function asciiMinusculas(s: string): string {
   return s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
+}
+
+// --- La huella de la política (ADR-036, PROTOCOL 0.10-draft §3.4) ------------------------------
+
+/**
+ * JCS_DE_POLITICA guarda, para cada Policy que devolvió parsePolicyText, la JCS del árbol
+ * que validó el lector. La huella sale de ahí y NUNCA de volver a serializar el objeto: el
+ * modelo ya no es el documento, y Go y PHP hacen lo mismo con el suyo.
+ */
+const JCS_DE_POLITICA = new WeakMap<Policy, string>();
+
+/** jcsDelArbol serializa en JCS (RFC 8785) el árbol del lector estricto. */
+function jcsDelArbol(obj: Array<{ nombre: string; valor: Valor }>): string {
+  const miembros = [...obj].sort((a, b) => compareUTF16(a.nombre, b.nombre));
+  return "{" + miembros.map((m) => escapar(m.nombre) + ":" + jcsDelValor(m.valor)).join(",") + "}";
+}
+
+function jcsDelValor(v: Valor): string {
+  switch (v.tipo) {
+    case "s":
+      return escapar(v.cadena);
+    case "n":
+      // En una política válida, quorum y los cortes: enteros naturales ≤ 2^53 − 1 que el
+      // lector ya comprobó. La JCS los escribe tal cual.
+      return v.numero;
+    case "o":
+      return jcsDelArbol(v.miembros);
+  }
+}
+
+/** POLICY_FINGERPRINT_LABEL es la etiqueta de separación de dominio, con su salto de línea. */
+export const POLICY_FINGERPRINT_LABEL = "nucleoledger.com/policy-fingerprint@v1\n";
+
+/**
+ * POLICY_FINGERPRINT_MISMATCH es el motivo, en Result.reasons, de un recibo cuya política
+ * no tiene la huella esperada. El mismo literal en la CLI y en PHP.
+ */
+export const POLICY_FINGERPRINT_MISMATCH = "policy_fingerprint_mismatch";
+
+/**
+ * policyCanonical devuelve la JCS de una política: lo que se resume tras la etiqueta. Si la
+ * Policy no salió de parsePolicyText, la valida primero (validatePolicy la pasa por el
+ * mismo lector); lanza si no es válida.
+ */
+export function policyCanonical(p: Policy): string {
+  const ya = JCS_DE_POLITICA.get(p);
+  if (ya !== undefined) return ya;
+  const v = validatePolicy(p);
+  return JCS_DE_POLITICA.get(v)!;
+}
+
+/** huellaDe es la huella de una política ya leída o de un objeto que se valida. */
+export async function huellaDe(p: Policy): Promise<string> {
+  return toHex(await sha256(utf8(POLICY_FINGERPRINT_LABEL + policyCanonical(p))));
+}
+
+/**
+ * policyFingerprint lee y valida el TEXTO de una política y devuelve su huella: 64 cifras
+ * hexadecimales en minúsculas. Lanza PolicyError si la política no es válida: una política
+ * inválida no tiene huella.
+ */
+export async function policyFingerprint(text: string): Promise<string> {
+  return huellaDe(parsePolicyText(text));
+}
+
+/**
+ * SEPARADORES_DE_HUELLA son los únicos caracteres que se quitan de una huella tecleada
+ * (enmienda de ADR-036 del 2026-12-02): espacio, tabulador, LF, CR, U+00A0 y U+202F. No es
+ * \s de JavaScript, que admite más; Go y PHP quitan estos mismos seis.
+ */
+const SEPARADORES_DE_HUELLA = new Set([0x20, 0x09, 0x0a, 0x0d, 0xa0, 0x202f]);
+
+/**
+ * normalizeFingerprint normaliza una huella tecleada (PROTOCOL §3.4): quita los seis
+ * separadores, pasa A–F a minúsculas y exige exactamente 64 de [0-9a-f]. Lanza si no:
+ * es un error de uso, nunca un «no coincide».
+ */
+export function normalizeFingerprint(s: string): string {
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (SEPARADORES_DE_HUELLA.has(c)) continue;
+    if (c >= 0x41 && c <= 0x46) out += String.fromCharCode(c + 32);
+    else if ((c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66)) out += s[i];
+    else throw new Error(`huella mal formada: ${JSON.stringify(s[i])} no es una cifra hexadecimal ni un separador`);
+  }
+  if (out.length !== 64) throw new Error(`huella mal formada: tiene ${out.length} cifras hexadecimales y una huella tiene 64`);
+  return out;
+}
+
+/** groupFingerprint escribe una huella para personas: ocho grupos de ocho, con espacios. */
+export function groupFingerprint(h: string): string {
+  if (h.length !== 64) return h;
+  return h.match(/.{8}/g)!.join(" ");
 }

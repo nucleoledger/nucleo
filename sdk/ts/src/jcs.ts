@@ -199,7 +199,7 @@ function serializar(v: Valor): string {
 }
 
 /** escapar aplica los escapes mínimos de RFC 8785 §3.2.2.2. */
-function escapar(s: string): string {
+export function escapar(s: string): string {
   let out = '"';
   for (const ch of s) {
     const c = ch.codePointAt(0)!;
@@ -217,7 +217,7 @@ function escapar(s: string): string {
 }
 
 /** compareUTF16 ordena por unidades de código, como manda RFC 8785. */
-function compareUTF16(a: string, b: string): number {
+export function compareUTF16(a: string, b: string): number {
   const n = Math.min(a.length, b.length);
   for (let i = 0; i < n; i++) {
     const d = a.charCodeAt(i) - b.charCodeAt(i);
