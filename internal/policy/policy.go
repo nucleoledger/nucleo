@@ -51,6 +51,9 @@ type File struct {
 	LogMLDSAKey string
 	Witnesses   map[string]string
 	Quorum      int
+	// canonical es la JCS del árbol JSON que validó el lector estricto, guardada al leer:
+	// de ahí, y solo de ahí, sale la huella (ADR-036, aceptación 4). nil si no salió de Parse.
+	canonical []byte
 }
 
 // miembros son los únicos nombres de miembro válidos del objeto de primer nivel.
@@ -148,7 +151,15 @@ func Parse(raw []byte) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
-	return construir(obj)
+	f, err := construir(obj)
+	if err != nil {
+		return nil, err
+	}
+	// La JCS se guarda solo de un documento ya válido: una política rechazada no tiene huella.
+	if f.canonical, err = canonica(obj); err != nil {
+		return nil, err
+	}
+	return f, nil
 }
 
 // construir aplica la tabla de PROTOCOL.md §3.2 al objeto ya leído.
