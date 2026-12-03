@@ -1,0 +1,133 @@
+{
+  "description": "Normalización de una huella tecleada (PROTOCOL 0.10-draft §3.4): quitar todos los espacios (U+0020), A–F a minúsculas, y exactamente 64 [0-9a-f]. valid: false es un error de uso, no un «no coincide». matches_valida_minima compara con la huella de valida-minima.",
+  "requires": "0.10-draft",
+  "against": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+  "cases": [
+    {
+      "name": "seguida-minusculas",
+      "input": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "description": "La forma de las máquinas: tal cual.",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "agrupada-8x8",
+      "input": "9c2dbd81 5a5c2a1a efbd5d22 db3f81c9 282e7d0d de32c90c 664ea4b2 c5a4463a",
+      "description": "La forma para personas, ocho grupos de ocho: válida.",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "mayusculas",
+      "input": "9C2DBD815A5C2A1AEFBD5D22DB3F81C9282E7D0DDE32C90C664EA4B2C5A4463A",
+      "description": "En mayúsculas: el mismo valor.",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "agrupada-mayusculas",
+      "input": "9C2DBD81 5A5C2A1A EFBD5D22 DB3F81C9 282E7D0D DE32C90C 664EA4B2 C5A4463A",
+      "description": "Agrupada y en mayúsculas.",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "mezcla-mayusculas",
+      "input": "9C2DBD815A5C2A1AEFBD5D22DB3F81C9282e7d0dde32c90c664ea4b2c5a4463a",
+      "description": "Mitad en mayúsculas.",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "espacios-alrededor-y-dobles",
+      "input": "  9c2dbd81  5a5c2a1a  efbd5d22  db3f81c9  282e7d0d  de32c90c  664ea4b2  c5a4463a ",
+      "description": "Espacios delante, detrás y dobles entre grupos: se quitan todos.",
+      "valid": true,
+      "normalized": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "matches_valida_minima": true
+    },
+    {
+      "name": "otra-huella-bien-formada",
+      "input": "0000000000000000000000000000000000000000000000000000000000000000",
+      "description": "64 ceros: bien formada, así que no es un error de uso; comparada con la de valida-minima, NO coincide (policy_fingerprint_mismatch).",
+      "valid": true,
+      "normalized": "0000000000000000000000000000000000000000000000000000000000000000",
+      "matches_valida_minima": false
+    },
+    {
+      "name": "63-cifras",
+      "input": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463",
+      "description": "Una cifra de menos: error de uso.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "65-cifras",
+      "input": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a0",
+      "description": "Una cifra de más: error de uso.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "caracter-no-hex",
+      "input": "9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463g",
+      "description": "Una «g»: error de uso.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "vacia",
+      "input": "",
+      "description": "Vacía: error de uso.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "solo-espacios",
+      "input": "        ",
+      "description": "Solo espacios: tras quitarlos queda vacía.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "prefijo-0x",
+      "input": "0x9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "description": "Con 0x delante: no son 64 cifras hex.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "tabulador",
+      "input": "9c2dbd815a5c2a1aefbd5d22db3f81c9\t282e7d0dde32c90c664ea4b2c5a4463a",
+      "description": "Un tabulador entre las mitades: §3.4 quita espacios, no otros blancos.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "guiones",
+      "input": "9c2dbd81-5a5c2a1a-efbd5d22-db3f81c9-282e7d0d-de32c90c-664ea4b2-c5a4463a",
+      "description": "Agrupada con guiones en vez de espacios: error de uso.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "prefijo-de-16",
+      "input": "9c2dbd815a5c2a1a",
+      "description": "Solo los 16 primeros: un prefijo no sustituye a la huella (§3.4).",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "cifras-de-ancho-completo",
+      "input": "９c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
+      "description": "La primera cifra en ancho completo (U+FF19): no es [0-9a-f].",
+      "valid": false,
+      "normalized": null
+    }
+  ]
+}

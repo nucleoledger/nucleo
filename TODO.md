@@ -514,8 +514,11 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
         `expectedPolicyFingerprint` en TS y PHP; motivo `policy_fingerprint_mismatch`; lo
         tecleado, normalizado); `reconcile` la imprime; la huella sale siempre de la JCS del
         árbol validado. PROTOCOL 0.10-draft, §3.4 normativa y pendiente de implementación
-  - [ ] Sprint 46: los vectores en `testdata/vectors/policy-fingerprint/`, calculados fuera del
-        código, con su `generar.py --check` en la compuerta
+  - [x] Sprint 46: los vectores en `testdata/vectors/policy-fingerprint/`, calculados fuera del
+        código, con su `generar.py --check` en la compuerta: 47 casos de huella (las 22
+        válidas de `policy/`, 12 de invariancia —el orden UTF-16 de U+1F600 y U+FF61
+        incluido—, 7 de un miembro cambiado, 6 inválidas sin huella y la separación de
+        dominio) y 17 de normalización de lo tecleado
   - [ ] Sprint 47: la implementación —Go, TS, PHP, la página, el diferencial con la huella—,
         OPERACION (el anexo y la rotación), el TUTORIAL y las garantías con sus tests
 - [ ] **El Sealer PHP rechaza rutas relativas del binario**

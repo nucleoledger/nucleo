@@ -330,3 +330,62 @@ MUST reproduce these byte-for-byte. Changing anything here requires an ADR.
                4c74bd42b8e2f783baf7fd156f0e6f945b290c97d603bdb9d52d3ee0f3a33a5d  reconcile.json
              Ningún otro fichero de testdata/vectors/ cambió un byte (sha256 antes y después),
              salvo este README; cli-json/ tampoco: ninguno de sus vectores es de reconcile.
+
+- policy-fingerprint/
+             vectores de la HUELLA DE LA POLÍTICA (PROTOCOL 0.10-draft §3.4, ADR-036;
+             adición autorizada por el dev, Sprint 46, 2026-12-02). Llevan
+             "requires": "0.10-draft" y ningún código los lee todavía: la implementación es
+             el Sprint 47.
+
+             fingerprint.json   47 casos, cada uno con text (la política tal cual), valid,
+                                jcs (los bytes que se resumen tras la etiqueta) y
+                                fingerprint (64 hex; null si la política es inválida):
+                                - politica: las 22 válidas de policy/, con su texto copiado
+                                  y policy_vector; valida-minima da 9c2dbd81…, la huella que
+                                  publicó ADR-036 (el generador se niega a escribir si no);
+                                - invariancia (12): otros bytes, misma huella (same_as): las
+                                  seis de valida-minima, retirada-una/-sangrada, \u0061 por
+                                  «a», \/ por /, un nombre entero en escapes, y dos testigos
+                                  U+1F600 y U+FF61, cuyo orden por unidades UTF-16 no es el
+                                  de punto de código —en la JCS va primero U+1F600—, con
+                                  fingerprint_if_sorted_by_code_point, la huella que daría
+                                  una JCS que ordena mal;
+                                - cambio (7): un miembro cambiado, otra huella
+                                  (differs_from): quorum, nombre de testigo, un testigo más
+                                  —que resulta ser valida-dos-testigos-quorum-1 escrita a
+                                  mano—, signerKey, erasureKey, un corte +1, una cifra de
+                                  logMLDSAKey;
+                                - sin-huella (6): inválidas de policy/ —repetido tras
+                                  escape, surrogate suelto, retiredErasureKeys vacío,
+                                  miembro desconocido, variante en mayúsculas, quorum mayor
+                                  que los testigos—, con su reason; varias tienen una JCS,
+                                  y por eso §3.4 valida antes de calcular.
+                                Y domain_separation: para valida-minima, la huella, el
+                                sha256 del fichero (b67a22e8…) y el de la JCS sin etiqueta
+                                (df5111fb…), tres valores distintos.
+             normalizacion.json 17 huellas tecleadas: quitar los espacios U+0020, A–F a
+                                minúsculas y exactamente 64 [0-9a-f]. Válidas: seguida,
+                                agrupada 8×8, en mayúsculas, mezcladas, con espacios
+                                dobles; 64 ceros es válida y NO coincide. Error de uso: 63
+                                y 65 cifras, una «g», vacía, solo espacios, 0x delante, un
+                                tabulador, guiones, el prefijo de 16 y una cifra de ancho
+                                completo. matches_valida_minima, en las válidas.
+
+             Los calcula policy-fingerprint/generar.py sin una línea de Núcleo: la JCS es la
+             del script de la decisión 2 de ADR-036 y el SHA-256 el de hashlib, contrastado
+             con sha256sum en cada valor. Qué políticas son válidas lo dicen los vectores de
+             policy/ (las copiadas) o está escrito a mano en el generador (las nuevas); las
+             relaciones same_as y differs_from también, y el generador comprueba que los
+             hashes las cumplen y que dos políticas no declaradas iguales no dan la misma
+             huella. Comprobado además, sin entrar en el repositorio: las 41 JCS son las de
+             internal/jcs byte a byte, y las 47 políticas tienen en internal/policy el
+             veredicto que dice valid.
+
+                 python3 testdata/vectors/policy-fingerprint/generar.py --check
+
+             sha256 de los ficheros tal como están:
+               c5a3785089ae48664c7c75ac9894c885ed74b3c6ca75797bd2d28740cb159434  fingerprint.json
+               0110449ae50efcee7eca0ad72d32b865135fe6794639897f50ba7ee1ec785a2e  normalizacion.json
+               eb9445c51d26b28a76ecb35f6acff38d8d550ba03828ec9ece63329e61d023b8  generar.py
+             Ningún otro fichero de testdata/vectors/ cambió un byte (sha256 antes y después),
+             salvo este README.
