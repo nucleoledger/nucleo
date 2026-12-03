@@ -20,7 +20,10 @@ SUBCOMANDOS
   receipt     emite el recibo FIRMADO de un bloque para un destinatario
   verify-receipt
               verifica un recibo ajeno con una política, sin ledger, sin passphrase y sin
-              red; con logMLDSAKey en la política, también la firma post-cuántica del log
+              red; con logMLDSAKey en la política, también la firma post-cuántica del log;
+              con --expect-fingerprint, también que la política sea la del contrato
+  policy      policy fingerprint — la huella de una política, para compararla con la del
+              contrato · policy canonical — la JCS que se resume (ADR-036)
   reconcile   coteja el sistema vivo contra lo sellado
   sync        pide atestación a un testigo
   witness     witness serve — levanta un testigo · witness key — su clave pública

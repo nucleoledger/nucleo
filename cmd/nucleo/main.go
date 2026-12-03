@@ -130,13 +130,15 @@ var commands = map[string]func(*env, []string) error{
 	// verify-receipt tampoco abre ningún ledger: verifica un recibo ajeno con una política
 	// (ADR-034, decisión 8).
 	"verify-receipt": cmdVerifyReceipt,
-	"reconcile":      cmdReconcile,
-	"sync":           cmdSync,
-	"witness":        cmdWitness,
-	"backup":         cmdBackup,
-	"restore":        cmdRestore,
-	"alert":          cmdAlert,
-	"version":        cmdVersion,
+	// policy tampoco: la huella y la JCS de una política (ADR-036).
+	"policy":    cmdPolicy,
+	"reconcile": cmdReconcile,
+	"sync":      cmdSync,
+	"witness":   cmdWitness,
+	"backup":    cmdBackup,
+	"restore":   cmdRestore,
+	"alert":     cmdAlert,
+	"version":   cmdVersion,
 }
 
 func main() {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/nucleoledger/nucleo/internal/checkpoint"
 	"github.com/nucleoledger/nucleo/internal/erasure"
+	"github.com/nucleoledger/nucleo/internal/policy"
 	"github.com/nucleoledger/nucleo/internal/reconcile"
 )
 
@@ -86,6 +87,12 @@ func cmdReconcile(e *env, args []string) error {
 		data["freshness"] = st.json()
 		data["alert"] = alarma.json()
 		data["erasure_alert"] = supresiones.json()
+		// La huella de la política con la que se reconcilió (ADR-036), o null sin
+		// --policy-file: con las banderas sueltas del testigo no hay documento.
+		data["policy_fingerprint"] = nil
+		if pol != nil {
+			data["policy_fingerprint"] = pol.Fingerprint()
+		}
 		data["ok"] = len(rep.Findings) == 0 && (rep.FullVerify == nil || rep.FullVerify.OK)
 		e.printJSON(data)
 	} else {
@@ -94,6 +101,9 @@ func cmdReconcile(e *env, args []string) error {
 		printAttestation(e, res)
 		printFreshness(e, st)
 		printAlerta(e, alarma)
+		if pol != nil {
+			e.printf("  huella de la política: %s\n", policy.Grouped(pol.Fingerprint()))
+		}
 	}
 
 	// Una discrepancia NO es un error del programa: el cotejo hizo su trabajo.

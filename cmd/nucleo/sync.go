@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -234,6 +235,9 @@ func cmdSync(e *env, args []string) error {
 		alarma = cierraAlarma(e, s, alarma.Registro)
 	}
 
+	propuesta := politicaDeSalida(file, id.Origin, id.LogPublic(), id.TenantPublic(), name, pub, pqHex)
+	huellas := huellasDeSync(file, propuesta)
+
 	e.out(map[string]any{
 		"origin":       res.Origin,
 		"local_size":   res.LocalSize,
@@ -246,7 +250,10 @@ func cmdSync(e *env, args []string) error {
 		// La política lista para guardar: lo que hace falta para volver a abrir
 		// este ledger con atestación verificada, y lo mismo que la contraparte
 		// necesita para verificar sus recibos (ADR-017 c).
-		"policy": politicaDeSalida(file, id.Origin, id.LogPublic(), id.TenantPublic(), name, pub, pqHex),
+		"policy": propuesta,
+		// La huella de esa política (ADR-036), y la del fichero solo si es otra.
+		"policy_fingerprint":      huellas.propuestaJSON(),
+		"policy_file_fingerprint": huellas.ficheroJSON(),
 		// El fragmento para rotar la clave de supresión, o null (ADR-033, decisión 3).
 		"erasure_rotation": rotacion,
 		"alert":            alarma.json(),
@@ -272,6 +279,7 @@ func cmdSync(e *env, args []string) error {
 		} else if file.LogMLDSAKey == "" {
 			fragmentoLogMLDSAKey(e, pqHex)
 		}
+		huellas.imprime(e, file)
 		if rotacion != nil {
 			rotacion.imprime(e)
 		}
@@ -589,4 +597,71 @@ func memoriaSinConfigurar(st witness.State, cfg *witness.Config) ([]string, erro
 		}
 	}
 	return out, nil
+}
+
+// huellasSync son la huella de la política que propone sync y la del fichero con el que se
+// abrió (ADR-036, decisión 4). Son distintas cuando la propuesta añade miembros al fichero
+// —signerKey o logMLDSAKey—: es otra política, con otra huella, y hay que decirlo.
+type huellasSync struct {
+	propuesta string // "" si no se pudo calcular (no debería: la construye Núcleo)
+	fichero   string // "" sin --policy-file
+}
+
+// huellasDeSync calcula las dos. La de la propuesta sale del documento que se imprime,
+// pasado por el mismo lector estricto que cualquier política: nunca del modelo.
+func huellasDeSync(file *policy.File, propuesta policyDoc) huellasSync {
+	var h huellasSync
+	if raw, err := json.Marshal(propuesta); err == nil {
+		if f, err := policy.Parse(raw); err == nil {
+			h.propuesta = f.Fingerprint()
+		}
+	}
+	if file != nil {
+		h.fichero = file.Fingerprint()
+	}
+	return h
+}
+
+func (h huellasSync) propuestaJSON() any {
+	if h.propuesta == "" {
+		return nil
+	}
+	return h.propuesta
+}
+
+// distintas dice si la propuesta no es la política del fichero.
+func (h huellasSync) distintas() bool {
+	return h.fichero != "" && h.fichero != h.propuesta
+}
+
+// imprime escribe la huella para personas, y las dos si son distintas.
+func (h huellasSync) imprime(e *env, file *policy.File) {
+	if h.propuesta == "" {
+		return
+	}
+	if !h.distintas() {
+		e.printf("\n  huella de la política: %s\n", policy.Grouped(h.propuesta))
+		e.printf("  Es la que va en el anexo del contrato, firmado con tu firma electrónica (ADR-036).\n")
+		return
+	}
+	var anade []string
+	if file.SignerKey == "" {
+		anade = append(anade, "signerKey")
+	}
+	if file.LogMLDSAKey == "" {
+		anade = append(anade, "logMLDSAKey")
+	}
+	e.printf("\n  huella de tu fichero de política : %s\n", policy.Grouped(h.fichero))
+	e.printf("  huella de la política propuesta : %s\n", policy.Grouped(h.propuesta))
+	e.printf("  Son distintas porque la propuesta añade %s a tu fichero: es otra política. Si la\n",
+		strings.Join(anade, " y "))
+	e.printf("  adoptas, la huella del anexo del contrato es la nueva, y se vuelve a confirmar.\n")
+}
+
+// ficheroJSON es la huella del fichero solo si difiere de la propuesta; si no, null.
+func (h huellasSync) ficheroJSON() any {
+	if !h.distintas() {
+		return nil
+	}
+	return h.fichero
 }

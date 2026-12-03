@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nucleoledger/nucleo/internal/policy"
 	"github.com/nucleoledger/nucleo/internal/proof"
 	"github.com/nucleoledger/nucleo/internal/receipt"
 )
@@ -30,8 +31,21 @@ func cmdVerifyReceipt(e *env, args []string) error {
 	recibo := fs.String("receipt", "", "fichero con el recibo")
 	politica := &optString{}
 	fs.Var(politica, "policy-file", "fichero JSON con la política del emisor (origin, logKey, signerKey, witnesses, quorum, y logMLDSAKey si la fija)")
+	esperada := &optString{}
+	fs.Var(esperada, "expect-fingerprint", "la huella de la política que dice tu contrato (ADR-036): si no coincide, el recibo no vale")
 	if err := fs.Parse(args); err != nil {
 		return usageErr("%v", err)
+	}
+	// La huella esperada se normaliza antes que nada: mal escrita es un error de uso (código
+	// 1), nunca un «no coincide» (PROTOCOL §3.4).
+	var huellaEsperada string
+	if esperada.set {
+		h, err := policy.NormalizeFingerprint(esperada.v)
+		if err != nil {
+			return usageErr("--expect-fingerprint: %v. Una huella son 64 cifras hexadecimales; se admiten\n"+
+				"  espacios, tabuladores, saltos de línea y espacios no separables entre ellas, nada más", err)
+		}
+		huellaEsperada = h
 	}
 	if fs.NArg() > 0 {
 		return usageErr("verify-receipt no admite argumentos sueltos (%q): el recibo va en --receipt", fs.Arg(0))
@@ -48,6 +62,13 @@ func cmdVerifyReceipt(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
+	huella := f.Fingerprint()
+	// esperadaJSON es null sin --expect-fingerprint.
+	var esperadaJSON any
+	if esperada.set {
+		esperadaJSON = huellaEsperada
+	}
+	distinta := esperada.set && huellaEsperada != huella
 	pol := f.ProofPolicy()
 	if err := pol.RequireSignerKey(); err != nil {
 		return usageErr("la política %q no trae signerKey, la clave del emisor: sin ella el recibo podría ser\n"+
@@ -63,28 +84,61 @@ func cmdVerifyReceipt(e *env, args []string) error {
 	if err == nil {
 		res, err = r.Verify(pol)
 	}
-	if err != nil {
-		motivo := motivoDeRecibo(err)
+	if err != nil || distinta {
+		// Con una huella esperada que no coincide, el recibo no vale aunque sus firmas
+		// verifiquen con esta política: no es la del contrato (ADR-036). Si además el recibo
+		// no verifica, se dicen los dos motivos.
+		var reasons []string
+		var detalles []string
+		if distinta {
+			reasons = append(reasons, motivoHuellaDistinta)
+			detalles = append(detalles, "la huella de la política es "+huella+" y la esperada es "+huellaEsperada)
+		}
+		var motivo string
+		if err != nil {
+			motivo = motivoDeRecibo(err)
+			reasons = append(reasons, motivo)
+			detalles = append(detalles, err.Error())
+		}
 		e.out(map[string]any{
-			"ok":                      false,
-			"valid":                   false,
-			"reasons":                 []string{motivo},
-			"error":                   err.Error(),
-			"logMLDSA":                nil,
-			"declaredTime":            nil,
-			"provableTime":            nil,
-			"blockIndex":              nil,
-			"recipient":               nil,
-			"signerPubKey":            nil,
-			"cosigners":               []string{},
-			"ignoredSignatures":       []string{},
-			"logAdditionalSignatures": 0,
-			"checkpoint":              nil,
+			"ok":                        false,
+			"valid":                     false,
+			"reasons":                   reasons,
+			"error":                     strings.Join(detalles, "; "),
+			"policyFingerprint":         huella,
+			"expectedPolicyFingerprint": esperadaJSON,
+			"logMLDSA":                  nil,
+			"declaredTime":              nil,
+			"provableTime":              nil,
+			"blockIndex":                nil,
+			"recipient":                 nil,
+			"signerPubKey":              nil,
+			"cosigners":                 []string{},
+			"ignoredSignatures":         []string{},
+			"logAdditionalSignatures":   0,
+			"checkpoint":                nil,
 		}, func() {
-			e.printf("✘ el recibo NO vale: %s\n", motivo)
-			e.printf("  detalle técnico: %v\n", err)
+			if distinta {
+				e.printf("✘ el recibo NO vale: la política con la que lo verificas no es la de tu contrato\n")
+				e.printf("  huella de esta política: %s\n", policy.Grouped(huella))
+				e.printf("  huella esperada        : %s\n", policy.Grouped(huellaEsperada))
+				e.printf("  Pide al emisor la política que corresponde al anexo firmado; no uses esta.\n")
+				if err != nil {
+					e.printf("  Además, con esta política: %s\n", motivo)
+				}
+			} else {
+				e.printf("✘ el recibo NO vale: %s\n", motivo)
+				e.printf("  huella de la política: %s\n", policy.Grouped(huella))
+			}
+			if err != nil {
+				e.printf("  detalle técnico: %v\n", err)
+			}
 		})
-		return &exitError{code: exitVerify, err: fmt.Errorf("el recibo no vale: %w", err), reported: true}
+		causa := err
+		if causa == nil {
+			causa = fmt.Errorf("%s: la huella de la política no es la esperada", motivoHuellaDistinta)
+		}
+		return &exitError{code: exitVerify, err: fmt.Errorf("el recibo no vale: %w", causa), reported: true}
 	}
 
 	var provable any
@@ -100,17 +154,19 @@ func cmdVerifyReceipt(e *env, args []string) error {
 		ignoradas = []string{}
 	}
 	e.out(map[string]any{
-		"valid":                   true,
-		"reasons":                 []string{},
-		"logMLDSA":                res.LogMLDSA,
-		"declaredTime":            r.Header.Timestamp,
-		"provableTime":            provable,
-		"blockIndex":              r.Header.Index,
-		"recipient":               r.Recipient,
-		"signerPubKey":            r.Header.SignerPubKey,
-		"cosigners":               cosigners,
-		"ignoredSignatures":       ignoradas,
-		"logAdditionalSignatures": len(res.LogExtraSigs),
+		"valid":                     true,
+		"reasons":                   []string{},
+		"logMLDSA":                  res.LogMLDSA,
+		"declaredTime":              r.Header.Timestamp,
+		"provableTime":              provable,
+		"blockIndex":                r.Header.Index,
+		"recipient":                 r.Recipient,
+		"signerPubKey":              r.Header.SignerPubKey,
+		"cosigners":                 cosigners,
+		"ignoredSignatures":         ignoradas,
+		"logAdditionalSignatures":   len(res.LogExtraSigs),
+		"policyFingerprint":         huella,
+		"expectedPolicyFingerprint": esperadaJSON,
 		"checkpoint": map[string]any{
 			"origin":   res.Checkpoint.Origin,
 			"size":     res.Checkpoint.Size,
@@ -125,6 +181,11 @@ func cmdVerifyReceipt(e *env, args []string) error {
 			e.printf("  tiempo demostrable: %s (testigos: %s)\n", provable, strings.Join(res.Cosigners, ", "))
 		}
 		e.printf("  firma ML-DSA-44   : %s\n", textoLogMLDSA(res.LogMLDSA))
+		if esperada.set {
+			e.printf("  huella de política: %s (coincide con la esperada)\n", policy.Grouped(huella))
+		} else {
+			e.printf("  huella de política: %s (compárala con la de tu contrato)\n", policy.Grouped(huella))
+		}
 	})
 	return nil
 }
