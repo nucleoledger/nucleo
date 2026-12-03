@@ -507,6 +507,13 @@ jobs:
         run: python3 testdata/vectors/mldsa/acvp.py --check
       - name: Los recibos golden coinciden con el oráculo, los ML-DSA incluidos
         run: python3 testdata/vectors/receipt/generar.py --check
+      # Los otros dos generadores con --check (Sprint 47): hasta aquí solo los corría la
+      # compuerta local. Ninguno necesita OpenSSL; van en este job porque es el de los
+      # generadores.
+      - name: Los vectores de la anulación coinciden con su generador
+        run: python3 testdata/vectors/void/generar.py --check
+      - name: Los vectores de la huella de la política coinciden con su generador
+        run: python3 testdata/vectors/policy-fingerprint/generar.py --check
 
   # Los propios workflows (Sprint 43). actionlint comprueba que cada workflow sea válido y
   # pasa shellcheck —la versión fijada de arriba— por cada run:; zizmor busca los fallos de
