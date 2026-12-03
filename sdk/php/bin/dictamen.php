@@ -56,14 +56,17 @@ foreach ($catalogo['politicas'] ?? [] as $p) {
     $ok = true;
     $err = '';
     $motivo = '';
+    $huella = '';
     try {
-        Policy::fromText((string) $p['texto']);
+        $huella = Policy::fromText((string) $p['texto'])->getFingerprint();
     } catch (\Throwable $e) {
         $ok = false;
         $err = $e->getMessage();
         $motivo = $e instanceof \Nucleo\VerifyError ? $e->reason : '';
     }
-    $salida['politicas'][] = ['ok' => $ok, 'err' => $err, 'reason' => $motivo];
+    // huella: la de la política, de la JCS que guardó el lector (ADR-036); el diferencial la
+    // compara con la de Go.
+    $salida['politicas'][] = ['ok' => $ok, 'err' => $err, 'reason' => $motivo, 'huella' => $huella];
 }
 
 $json = json_encode($salida, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);

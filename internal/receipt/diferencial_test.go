@@ -234,6 +234,9 @@ type mutacionConPolitica struct {
 	mutacion
 	Vector string         `json:"vector"`
 	Policy map[string]any `json:"policy"`
+	// GoHuella es la huella de esa política según Go (ADR-036, Sprint 47): el policyFingerprint
+	// del resultado de TS y de PHP tiene que ser este, valga o no el recibo.
+	GoHuella string `json:"go_huella"`
 }
 
 func TestDiferencialGeneraCatalogo(t *testing.T) {
@@ -286,6 +289,7 @@ func TestDiferencialGeneraCatalogo(t *testing.T) {
 			polJSON["logMLDSAKey"] = v.Policy.LogMLDSAKey
 		}
 
+		huella := huellaDeJSON(t, polJSON)
 		casos := catalogoDeMutaciones(v.Receipt)
 		aceptados := 0
 		for i := range casos {
@@ -300,7 +304,7 @@ func TestDiferencialGeneraCatalogo(t *testing.T) {
 				casos[i].GoValid = true
 				aceptados++
 			}
-			catalogo = append(catalogo, mutacionConPolitica{mutacion: casos[i], Vector: v.Name, Policy: polJSON})
+			catalogo = append(catalogo, mutacionConPolitica{mutacion: casos[i], Vector: v.Name, Policy: polJSON, GoHuella: huella})
 		}
 		// Go solo acepta el recibo intacto y su copia truncada tras la última línea,
 		// que es el mismo recibo. Cualquier otra aceptación es una representación

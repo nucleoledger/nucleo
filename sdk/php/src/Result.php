@@ -83,6 +83,7 @@ final class Result
                 : $this->checkpoint['origin'] . '/' . $this->checkpoint['size'] . '/' . $this->checkpoint['rootHash'],
             'reasons' => $this->reasons,
             'log_mldsa' => $this->logMLDSA ?? '',
+            'policy_fingerprint' => $this->policyFingerprint ?? '',
         ];
     }
 }

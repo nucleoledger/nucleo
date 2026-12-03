@@ -237,6 +237,10 @@ for (const c of catalogo.casos) {
     tsValid = r.valid;
     tsErr = r.reasons.join(" | ");
     dif = compara(c.go_dictamen ?? { valid: c.go_valid }, dictamenTS(r), "ts", etapas, c);
+    // La huella de la política (ADR-036), valga o no el recibo: la de Go, byte a byte.
+    if (r.policyFingerprint !== c.go_huella) {
+      dif.push(`policy_fingerprint: go=${c.go_huella} ts=${r.policyFingerprint}`);
+    }
   } catch (e) {
     // verifyReceipt promete no lanzar nunca. Si lanza, es un hallazgo aparte.
     lanzo++;
@@ -253,18 +257,28 @@ for (const c of catalogo.casos) {
 // internal/policy (Go, ya anotado) y por parsePolicyText del bundle.
 const politicas = catalogo.politicas ?? [];
 let polTsAcepta = 0;
+let polHuellas = 0;
+let polHuellaMal = 0;
 for (const c of politicas) {
   let ok = false;
   let err = "";
   let motivo = "";
+  let huella = null;
   try {
     NucleoVerify.parsePolicyText(c.texto);
     ok = true;
+    huella = await NucleoVerify.policyFingerprint(c.texto);
   } catch (e) {
     err = e && e.message;
     motivo = (e && e.reason) || "(sin motivo)";
   }
   if (ok) polTsAcepta++;
+  if (ok && c.go_valid && huella !== c.go_huella) {
+    // La huella de cada política que los dos aceptan, byte a byte (ADR-036, Sprint 47).
+    divergencias.push({ nombre: `política (huella): ${c.nombre}`, go: c.go_huella, ts: huella, goErr: "", tsErr: "" });
+    polHuellaMal++;
+  }
+  if (ok && c.go_valid) polHuellas++;
   if (ok !== c.go_valid) {
     divergencias.push({ nombre: `política: ${c.nombre}`, go: c.go_valid, ts: ok, goErr: c.go_err ?? "", tsErr: err });
   } else if (!ok && c.go_motivo && motivo !== c.go_motivo) {
@@ -272,7 +286,7 @@ for (const c of politicas) {
     divergencias.push({ nombre: `política (motivo): ${c.nombre}`, go: c.go_motivo, ts: motivo, goErr: c.go_err ?? "", tsErr: err });
   }
 }
-console.log(`  catálogo de políticas: ${politicas.length} (Go acepta ${politicas.filter((c) => c.go_valid).length}, TS acepta ${polTsAcepta})`);
+console.log(`  catálogo de políticas: ${politicas.length} (Go acepta ${politicas.filter((c) => c.go_valid).length}, TS acepta ${polTsAcepta}; huellas comparadas ${polHuellas}, distintas ${polHuellaMal})`);
 if (politicas.length === 0) {
   console.error("✘ el catálogo no trae políticas: el generador de Go no está escribiendo el tercer catálogo");
   process.exit(1);
@@ -336,6 +350,9 @@ const exigePHP = process.env.NUCLEO_DIFERENCIAL_EXIGE_PHP === "1";
         if (d.valid) phpAcepta++;
         const dic = d.valid ? d : { valid: false, categorias: categorias(d.reasons ?? []) };
         const dif = compara(c.go_dictamen ?? { valid: c.go_valid }, dic, "php", etapasPHP, c);
+        if ((d.policy_fingerprint ?? "") !== c.go_huella) {
+          dif.push(`policy_fingerprint: go=${c.go_huella} php=${d.policy_fingerprint ?? "(sin campo)"}`);
+        }
         if (dif.length > 0) {
           divergencias.push({
             nombre: `php ${c.vector}: ${c.nombre}`,
@@ -358,6 +375,14 @@ const exigePHP = process.env.NUCLEO_DIFERENCIAL_EXIGE_PHP === "1";
             ts: obtenido,
             goErr: politicas[i].go_err ?? "",
             tsErr: php.politicas[i]?.err ?? "(sin dictamen)",
+          });
+        } else if (obtenido && esperado && php.politicas[i]?.huella !== politicas[i].go_huella) {
+          divergencias.push({
+            nombre: `php política (huella): ${politicas[i].nombre}`,
+            go: politicas[i].go_huella,
+            ts: php.politicas[i]?.huella ?? "(sin huella)",
+            goErr: "",
+            tsErr: "",
           });
         } else if (!obtenido && politicas[i].go_motivo && (php.politicas[i]?.reason || "(sin motivo)") !== politicas[i].go_motivo) {
           divergencias.push({

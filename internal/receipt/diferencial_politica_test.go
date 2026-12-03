@@ -26,6 +26,24 @@ type mutacionPolitica struct {
 	GoErr   string `json:"go_err,omitempty"`
 	// GoMotivo es policy.Motivo del rechazo (Sprint 32): TS y PHP tienen que dar el mismo.
 	GoMotivo string `json:"go_motivo,omitempty"`
+	// GoHuella es la huella de una política que Go acepta (ADR-036, Sprint 47): TS y PHP
+	// tienen que dar la misma, byte a byte.
+	GoHuella string `json:"go_huella,omitempty"`
+}
+
+// huellaDeJSON es la huella que Go da a una política escrita como objeto: la serializa y la
+// pasa por el lector estricto, como cualquier texto.
+func huellaDeJSON(t *testing.T, pol map[string]any) string {
+	t.Helper()
+	raw, err := json.Marshal(pol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := policy.Fingerprint(raw)
+	if err != nil {
+		t.Fatalf("la política del catálogo no es válida para Go: %v", err)
+	}
+	return h
 }
 
 func catalogoDePoliticas(t *testing.T) []mutacionPolitica {
@@ -37,11 +55,12 @@ func catalogoDePoliticas(t *testing.T) []mutacionPolitica {
 	var out []mutacionPolitica
 	add := func(n, texto string) {
 		m := mutacionPolitica{Nombre: n, Texto: texto}
-		if _, err := policy.Parse([]byte(texto)); err != nil {
+		if f, err := policy.Parse([]byte(texto)); err != nil {
 			m.GoErr = err.Error()
 			m.GoMotivo = policy.Motivo(err)
 		} else {
 			m.GoValid = true
+			m.GoHuella = f.Fingerprint()
 		}
 		out = append(out, m)
 	}

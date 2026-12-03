@@ -335,7 +335,7 @@ func catalogoRefirmado(t *testing.T) []mutacionConPolitica {
 				} else {
 					c.GoValid = true
 				}
-				out = append(out, mutacionConPolitica{mutacion: c, Vector: e.nombre, Policy: polJSON})
+				out = append(out, mutacionConPolitica{mutacion: c, Vector: e.nombre, Policy: polJSON, GoHuella: huellaDeJSON(t, polJSON)})
 			}
 		}
 	}
