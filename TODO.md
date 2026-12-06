@@ -524,6 +524,10 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
         Antes, la enmienda de los separadores (U+0020, U+0009, U+000A, U+000D, U+00A0, U+202F).
         Los `--check` de `void/` y `policy-fingerprint/`, también en el CI. Sin publicar: el
         próximo SDK es una versión menor y el binario, v0.7.0-alpha
+  - [x] Sprint 47b: la página, tres arreglos de la huella antes de la v0.7 —ningún grupo de 8
+        cifras se parte entre líneas; «NO coincide» con las dos huellas alineadas y el primer
+        grupo distinto resaltado y dicho con palabras; y una sola línea en lugar de la tabla y
+        los relojes—
 - [ ] **El Sealer PHP rechaza rutas relativas del binario**
 
 ## Después del release de v0.4.0-alpha
