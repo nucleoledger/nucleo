@@ -142,6 +142,13 @@ window.NUCLEO_HUELLA_HTML = function (hu, conLimite) {
   return '<div class="huella ' + esc(hu.clase) + '" data-estado="' + esc(hu.estado) + '">' + cuerpo + limite + "</div>";
 };
 
+// SIN_DATOS_NO_COINCIDE sustituye, con «NO coincide», la tabla del recibo y los relojes: con
+// una política que no es la de tu contrato, «no se pudo comprobar» y «SIN TIEMPO
+// DEMOSTRABLE» no dicen nada útil y parecen un resultado. Una sola línea dice por qué no hay
+// datos; el veredicto sigue siendo «Recibo NO válido».
+window.NUCLEO_SIN_DATOS_NO_COINCIDE =
+  "No se muestran los datos del recibo: verificarlo con una política que no es la de tu contrato no demuestra nada.";
+
 // NUCLEO_MOTIVO traduce los motivos que son un literal fijo para máquinas a una frase. El de la
 // huella es el mismo en la CLI, TypeScript y PHP (policy_fingerprint_mismatch).
 window.NUCLEO_MOTIVO = function (x) {

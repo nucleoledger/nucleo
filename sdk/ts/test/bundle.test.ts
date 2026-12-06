@@ -452,4 +452,22 @@ describe("la huella de la política en la página", () => {
     expect(css).toMatch(/\.huella \.huella-par \{[^}]*grid-template-columns: max-content 1fr/);
     expect(css).toContain(".huella .huella-mono, .huella .huella-par { font-family: ui-monospace");
   });
+
+  it("«NO coincide»: sin tabla ni relojes, una sola línea; el veredicto sigue siendo NO válido", () => {
+    expect(sandbox["NUCLEO_SIN_DATOS_NO_COINCIDE"]).toBe(
+      "No se muestran los datos del recibo: verificarlo con una política que no es la de tu contrato no demuestra nada.");
+    const html = readFileSync(htmlPath, "utf8");
+    // La rama de «NO coincide» pinta veredicto, huella, la línea y el aviso legal, y sale antes
+    // de la tabla (<dl>) y de los relojes.
+    const i = html.indexOf('if (hu && hu.estado === "no-coincide") {');
+    expect(i).toBeGreaterThan(0);
+    const rama = html.slice(i, html.indexOf("return;", i));
+    expect(rama).toContain("${veredicto}");
+    expect(rama).toContain("window.NUCLEO_SIN_DATOS_NO_COINCIDE");
+    expect(rama).toContain("${AVISO_LEGAL}");
+    expect(rama).not.toContain("<dl>");
+    expect(rama).not.toContain("relojes");
+    expect(rama).not.toContain("razones");
+    expect(html).toContain('${ok ? "✔ Recibo válido" : "✘ Recibo NO válido"}');
+  });
 });

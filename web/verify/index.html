@@ -95,6 +95,7 @@
     .huella .huella-par { grid-template-columns: 1fr; }
     .huella .huella-par .rotulo { margin-top: .25rem; }
   }
+  .sin-datos { margin: .2rem 0 0; }
   .huella .limite { color: var(--tenue); font-size: .85rem; margin-top: .45rem; }
   footer { margin-top: 2.5rem; color: var(--tenue); font-size: .85rem; }
   code { background: #f0efe9; padding: .05rem .3rem; border-radius: 3px; }
@@ -249,6 +250,18 @@
     const hu = window.NUCLEO_HUELLA(r, esperada);
     const bloqueHuella = window.NUCLEO_HUELLA_HTML(hu, !!esperada);
     const veredicto = `<p class="veredicto ${ok ? "ok" : "mal"}">${ok ? "✔ Recibo válido" : "✘ Recibo NO válido"}</p>`;
+
+    // Con «NO coincide», ni la tabla ni los relojes: una sola línea dice por qué (Sprint 47b).
+    if (hu && hu.estado === "no-coincide") {
+      salida.innerHTML = `
+      <div class="tarjeta">
+        ${veredicto}
+        ${bloqueHuella}
+        <p class="sin-datos">${escapa(window.NUCLEO_SIN_DATOS_NO_COINCIDE)}</p>
+        ${AVISO_LEGAL}
+      </div>`;
+      return;
+    }
 
     salida.innerHTML = `
       <div class="tarjeta">
