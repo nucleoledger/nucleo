@@ -77,11 +77,24 @@
      grande: es lo que la contraparte tiene que ver sin buscarlo. */
   .huella { margin: 0 0 1rem; padding: .75rem .9rem; border-radius: 6px; border: 1px solid var(--borde); background: #f6f5f1; }
   .huella p { margin: .15rem 0; }
-  .huella .huella-titulo { font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+  .huella .huella-titulo { font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  /* Cada grupo de 8 cifras es una pieza: la línea se parte entre grupos, nunca dentro. */
+  .huella .grupo { white-space: nowrap; }
+  .huella .huella-mono, .huella .huella-par { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .huella.ok { border: 2px solid var(--ok); background: #eef7f1; }
   .huella.ok .huella-titulo { color: var(--ok); font-size: 1.15rem; font-family: inherit; }
   .huella.mal { border: 2px solid var(--mal); background: #fbeeee; }
   .huella.mal .huella-titulo { color: var(--mal); font-size: 1.15rem; font-family: inherit; }
+  /* «NO coincide»: las dos huellas en dos filas de una rejilla; la columna de las cifras tiene
+     el mismo ancho en las dos, así que los grupos caen uno encima del otro aunque se partan. */
+  .huella .huella-par { display: grid; grid-template-columns: max-content 1fr; column-gap: .8rem; row-gap: .2rem; margin: .4rem 0; }
+  .huella .huella-par .rotulo { color: var(--tenue); }
+  .huella mark.distinto { background: #f3c4c4; color: var(--mal); font-weight: 700; outline: 1px solid var(--mal); border-radius: 2px; }
+  .huella .difiere { font-weight: 600; }
+  @media (max-width: 560px) {
+    .huella .huella-par { grid-template-columns: 1fr; }
+    .huella .huella-par .rotulo { margin-top: .25rem; }
+  }
   .huella .limite { color: var(--tenue); font-size: .85rem; margin-top: .45rem; }
   footer { margin-top: 2.5rem; color: var(--tenue); font-size: .85rem; }
   code { background: #f0efe9; padding: .05rem .3rem; border-radius: 3px; }
@@ -234,17 +247,12 @@
     const filas = window.NUCLEO_DICTAMEN(r);
     // La huella de la política, también si el recibo no vale (ADR-036).
     const hu = window.NUCLEO_HUELLA(r, esperada);
-    const bloqueHuella = hu
-      ? `<div class="huella ${hu.clase}" data-estado="${hu.estado}">
-           <p class="huella-titulo">${escapa(hu.titulo)}</p>
-           <p>${escapa(hu.detalle)}</p>
-           ${esperada ? '<p class="limite">Una página manipulada puede decir «coincide» sin que sea cierto: para eso, una copia guardada en tu disco, o la CLI o el SDK.</p>' : ""}
-         </div>`
-      : "";
+    const bloqueHuella = window.NUCLEO_HUELLA_HTML(hu, !!esperada);
+    const veredicto = `<p class="veredicto ${ok ? "ok" : "mal"}">${ok ? "✔ Recibo válido" : "✘ Recibo NO válido"}</p>`;
 
     salida.innerHTML = `
       <div class="tarjeta">
-        <p class="veredicto ${ok ? "ok" : "mal"}">${ok ? "✔ Recibo válido" : "✘ Recibo NO válido"}</p>
+        ${veredicto}
         ${bloqueHuella}
         <dl>${filas.map(([k, v]) => `<dt>${escapa(k)}</dt><dd>${escapa(v)}</dd>`).join("")}</dl>
         <div class="relojes">

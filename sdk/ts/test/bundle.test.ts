@@ -399,4 +399,57 @@ describe("la huella de la política en la página", () => {
     const invalida = await verify(v.receipt, { ...pol, quorum: 0 });
     expect(huellaDe(invalida, "")).toBeNull();
   });
+
+  // Sprint 47b: la huella se pinta grupo a grupo, y ningún grupo se parte en dos líneas.
+  const pinta = sandbox["NUCLEO_HUELLA_HTML"] as (h: Huella, conLimite: boolean) => string;
+  /** fueraDeGrupo: las tiradas de cifras hexadecimales que NO están solas dentro de un grupo. */
+  const fueraDeGrupo = (html: string): string[] =>
+    (html.replace(/<(span|mark) class="grupo(?: distinto)?">[0-9a-f]{8}<\/(span|mark)>/g, "")
+      .match(/[0-9a-f]{8,}/g) ?? []);
+
+  it("en los tres estados, cada grupo de 8 cifras va en su pieza que no se parte", async () => {
+    const otra = "0".repeat(64);
+    const casos: Array<[string, Huella]> = [
+      ["sin-esperada", huellaDe(await verify(v.receipt, pol), "")],
+      ["coincide", huellaDe(await verify(v.receipt, pol, { expectedPolicyFingerprint: H }), H)],
+      ["no-coincide", huellaDe(await verify(v.receipt, pol, { expectedPolicyFingerprint: otra }), otra)],
+    ];
+    for (const [estado, h] of casos) {
+      const html = pinta(h, estado !== "sin-esperada");
+      expect(html).toContain(`data-estado="${estado}"`);
+      for (const g of AGRUPADA.split(" ")) expect(html).toMatch(new RegExp(`class="grupo(?: distinto)?">${g}<`));
+      expect(fueraDeGrupo(html), estado).toEqual([]);
+    }
+    const css = readFileSync(htmlPath, "utf8");
+    expect(css).toContain(".huella .grupo { white-space: nowrap; }");
+    // Las reglas de la huella no parten palabras (el break-all de las celdas <dd> no la toca).
+    expect(css.split("\n").filter((l) => l.includes(".huella") && l.includes("break-"))).toEqual([]);
+    expect(css).toContain("window.NUCLEO_HUELLA_HTML(hu, !!esperada)");
+  });
+
+  it("«NO coincide»: las dos huellas alineadas en monoespaciada, y el primer grupo distinto dicho con palabras", async () => {
+    // Igual que H en los dos primeros grupos; distinta desde el tercero.
+    const otra = H.slice(0, 16) + "f".repeat(48);
+    const r = await verify(v.receipt, pol, { expectedPolicyFingerprint: otra });
+    const h = huellaDe(r, otra)!;
+    expect(h.estado).toBe("no-coincide");
+    const html = pinta(h, true);
+    expect(html).toContain('<div class="huella-par"><span class="rotulo">esta política:</span>');
+    expect(html).toContain('<span class="rotulo">esperada:</span>');
+    // El resaltado cae en el tercer grupo de las DOS huellas, y en ningún otro.
+    expect(html.match(/<mark class="grupo distinto">[0-9a-f]{8}<\/mark>/g)).toEqual([
+      '<mark class="grupo distinto">bfbd2229</mark>',
+      '<mark class="grupo distinto">ffffffff</mark>',
+    ]);
+    expect(html).toContain("Difieren desde el grupo 3 de 8 (resaltado); los anteriores son iguales.");
+    expect(html).toContain("pide al emisor la que corresponde al anexo firmado");
+    expect(html).toContain("Una página manipulada puede decir «coincide»");
+    // Distinta ya en el primero.
+    const cero = "0".repeat(64);
+    const h0 = huellaDe(await verify(v.receipt, pol, { expectedPolicyFingerprint: cero }), cero)!;
+    expect(pinta(h0, true)).toContain("Difieren desde el grupo 1 de 8 (resaltado): ya el primero es distinto.");
+    const css = readFileSync(htmlPath, "utf8");
+    expect(css).toMatch(/\.huella \.huella-par \{[^}]*grid-template-columns: max-content 1fr/);
+    expect(css).toContain(".huella .huella-mono, .huella .huella-par { font-family: ui-monospace");
+  });
 });

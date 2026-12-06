@@ -58,16 +58,24 @@ window.NUCLEO_DICTAMEN = function (r) {
 // esperada, la página la enseña agrupada para que se compare con la del contrato; con una,
 // dice «coincide» o «NO coincide», bien visible. Devuelve null si la política no tenía huella
 // (no era válida). esperada ya viene normalizada (64 cifras) o vacía.
+//
+// Además del texto (titulo, detalle), devuelve la huella en sus ocho grupos de 8 cifras: la
+// página pinta cada grupo como una pieza que no se parte (Sprint 47b), y con «NO coincide»
+// pone las dos huellas una encima de otra y señala el primer grupo distinto.
 window.NUCLEO_HUELLA = function (r, esperada) {
   const h = r.policyFingerprint;
   if (!h) return null;
-  const agrupada = (x) => x.match(/.{8}/g).join(" ");
+  const grupos = (x) => x.match(/.{8}/g);
+  const agrupada = (x) => grupos(x).join(" ");
   if (!esperada) {
+    const prefijo = r.valid ? "Verificado con la política de huella" : "Comprobado con la política de huella";
     return {
       estado: "sin-esperada",
       clase: "info",
-      titulo: (r.valid ? "Verificado con la política de huella " : "Comprobado con la política de huella ") + agrupada(h),
+      titulo: prefijo + " " + agrupada(h),
       detalle: "Compárala con la de tu contrato: la del anexo firmado por el emisor. Si no coinciden, esta no es su política.",
+      prefijo,
+      grupos: grupos(h),
     };
   }
   if (h === esperada) {
@@ -76,15 +84,62 @@ window.NUCLEO_HUELLA = function (r, esperada) {
       clase: "ok",
       titulo: "✔ La huella de la política coincide con la esperada",
       detalle: agrupada(h),
+      grupos: grupos(h),
     };
   }
+  const g = grupos(h);
+  const e = grupos(esperada);
+  const primero = g.findIndex((x, i) => x !== e[i]);
   return {
     estado: "no-coincide",
     clase: "mal",
     titulo: "✘ La huella de la política NO coincide con la esperada",
     detalle: "esta política: " + agrupada(h) + " · esperada: " + agrupada(esperada) +
       ". No es la política de tu contrato: pide al emisor la que corresponde al anexo firmado.",
+    grupos: g,
+    gruposEsperada: e,
+    primerDistinto: primero,
+    // El color no basta (daltonismo, impresión en blanco y negro): la frase dice dónde.
+    difiere: "Difieren desde el grupo " + (primero + 1) + " de 8 (resaltado)" +
+      (primero === 0 ? ": ya el primero es distinto." : "; los anteriores son iguales."),
+    consejo: "No es la política de tu contrato: pide al emisor la que corresponde al anexo firmado.",
   };
+};
+
+// NUCLEO_HUELLA_HTML pinta el bloque de la huella. Cada grupo de 8 cifras va en un
+// <span class="grupo"> con white-space:nowrap: la línea solo se parte ENTRE grupos, nunca a
+// mitad de uno (una huella partida en «3fb8 / 0f02» se compara mal a ojo). Con «NO
+// coincide», «esta política» y «esperada» van en dos filas de la misma rejilla, en
+// monoespaciada, así que sus grupos caen uno encima del otro también cuando la línea se
+// parte (las dos columnas tienen el mismo ancho). Todo lo que entra se escapa.
+window.NUCLEO_HUELLA_HTML = function (hu, conLimite) {
+  if (!hu) return "";
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const huella = (gs, marca) => '<span class="huella-hex">' + gs.map((x, i) =>
+    i === marca
+      ? '<mark class="grupo distinto">' + esc(x) + "</mark>"
+      : '<span class="grupo">' + esc(x) + "</span>").join(" ") + "</span>";
+  const limite = conLimite
+    ? '<p class="limite">Una página manipulada puede decir «coincide» sin que sea cierto: para eso, una copia guardada en tu disco, o la CLI o el SDK.</p>'
+    : "";
+  let cuerpo;
+  if (hu.estado === "sin-esperada") {
+    cuerpo = '<p class="huella-titulo">' + esc(hu.prefijo) + " " + huella(hu.grupos, -1) + "</p>" +
+      "<p>" + esc(hu.detalle) + "</p>";
+  } else if (hu.estado === "coincide") {
+    cuerpo = '<p class="huella-titulo">' + esc(hu.titulo) + "</p>" +
+      '<p class="huella-mono">' + huella(hu.grupos, -1) + "</p>";
+  } else {
+    cuerpo = '<p class="huella-titulo">' + esc(hu.titulo) + "</p>" +
+      '<div class="huella-par">' +
+        '<span class="rotulo">esta política:</span>' + huella(hu.grupos, hu.primerDistinto) +
+        '<span class="rotulo">esperada:</span>' + huella(hu.gruposEsperada, hu.primerDistinto) +
+      "</div>" +
+      '<p class="difiere">' + esc(hu.difiere) + "</p>" +
+      "<p>" + esc(hu.consejo) + "</p>";
+  }
+  return '<div class="huella ' + esc(hu.clase) + '" data-estado="' + esc(hu.estado) + '">' + cuerpo + limite + "</div>";
 };
 
 // NUCLEO_MOTIVO traduce los motivos que son un literal fijo para máquinas a una frase. El de la
