@@ -46,15 +46,42 @@ codes, and any golden test vector in `testdata/vectors/`.
   - The three verifiers compute it from the JCS their strict reader kept, never by
     re-serializing their model; the differential compares it byte for byte (5,393 policies and
     4,880 receipts, zero differences), against vectors computed outside the code.
+  - **The fingerprint a verifier reports is always that of the policy it verified with**
+    (ADR-036, amendment of 2026-12-09; GARANTIAS G71): each verification takes one validated,
+    immutable snapshot of the policy —in TypeScript synchronously, before the first `await`—,
+    and both the verdict and the fingerprint come from it; nothing reads the caller's object
+    again. Changing a policy object after reading it, or while `verifyReceipt` is waiting,
+    cannot make a receipt valid under another policy's fingerprint.
 
 ### Changed
 
+- **SDK `@nucleoledger/verify`: policies are immutable.** The `Policy` returned by
+  `parsePolicyText` and `validatePolicy` is deep-frozen (the object, `witnesses` and
+  `retiredErasureKeys`), and the `Policy` interface has `readonly` properties: assigning to one
+  no longer compiles, and at run time it throws `TypeError` in strict-mode code (and is silently
+  ignored in sloppy code). An object literal still type-checks as a `Policy`; to change a
+  policy, make a new one (`{...p, quorum: 2}`), which has its own fingerprint.
+- **PHP SDK: the properties of `Nucleo\Policy` are `readonly`.** Writing any of them, or
+  appending to `$policy->witnesses`, throws `Error`. Read another policy instead.
 - **The next SDK `@nucleoledger/verify` is compiled with TypeScript 7** (7.0.2, the native
   compiler; 0.6.0-alpha.0 was compiled with 5.7.3). Nothing in the package changes because of
   it: `tsc -p tsconfig.json` with 5.7.3 and with 7.0.2 gives a byte-identical `dist/`, all 22
   files, JavaScript and `.d.ts`. The browser bundle (`web/verify/nucleo-verify.js`) is now built
   with esbuild 0.28.2, which declares the `s` field of the two internal readers the way `tsc`
   already did; same behaviour.
+
+### Fixed
+
+- **The PHP SDK said «PHP 8.0+», but has needed PHP 8.1 since v0.2.0-alpha.** `Nucleo\Contract`
+  calls `array_is_list()`, which only exists since 8.1, so on 8.0 these public methods die with
+  «Call to undefined function»: since v0.2.0-alpha, `Contract::intListField()` with the field
+  present, and through it `SealResult::fromCliJson()` / `fromObject()` and `Sealer::seal()` /
+  `sealBytes()` whenever the output carries `duplicate_of`; since v0.4.0-alpha, every
+  `Sealer::seal()` and `Sealer::sealBytes()` (each `seal` output carries `erasure_alert`, read
+  by `Contract::erasureAlert()`), and, with an `onErasure` hook, also `status()`, `sync()`,
+  `alertStatus()` and `alertAck()` when their output carries it. The verifier (`Verifier`,
+  `Policy`) never called it. The minimum is now 8.1 everywhere it is stated, and CI runs the PHP
+  suite on 8.1 as well (job `sdk-php-minima`).
 
 ## [0.6.0-alpha] — 2026-11-25
 

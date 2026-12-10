@@ -4,7 +4,8 @@
 final; vectores en `testdata/vectors/policy-fingerprint/`; **implementada en el Sprint 47**
 (2026-12-03, sin publicar): Go (`internal/policy/huella.go`, `nucleo policy`, `sync`,
 `reconcile`, `verify-receipt --expect-fingerprint`), los SDK de TypeScript y PHP y la página, con
-el diferencial comparando la huella (GARANTIAS G68–G70). Propuesta el
+el diferencial comparando la huella (GARANTIAS G68–G70); con la enmienda del 2026-12-09 (Sprint
+48), una sola instantánea de la política por verificación (G71). Propuesta el
 2026-12-02 (Sprint 45) · **Fecha:** 2026-12-02 · **Fuentes:**
 - PROTOCOL 0.9-draft §3.1 («the policy has to arrive authenticated by some other means») y
   §3.2 (la política como formato de cable);
@@ -393,3 +394,30 @@ prefijo de 16 y cualquier otro blanco (U+2003, U+000B, U+3000…).
 - `normalizacion.json` regenerado: el tabulador pasa a válido; casos nuevos con LF, CRLF, U+00A0,
   U+202F y los seis a la vez, y tres blancos fuera del conjunto que siguen siendo error.
   `fingerprint.json` no cambia un byte.
+
+### Enmienda del 2026-12-09 (Sprint 48): una sola instantánea de la política por verificación
+
+**Requisito de implementación**, no de formato: PROTOCOL no cambia, y toda política, huella y
+recibo de antes siguen valiendo y significando lo mismo.
+
+La huella que informa un verificador **tiene que ser la de la política con la que verificó**.
+Por eso cada verificación toma **una sola instantánea** de la política —una copia validada e
+inmutable—, de ella salen la verificación y la huella, y **ningún verificador vuelve a leer el
+objeto del llamante** después de tomarla. Donde la verificación es asíncrona (TypeScript), la
+instantánea se toma de forma síncrona, antes del primer `await`.
+
+- **Por qué:** la decisión 4 de la aceptación fija de DÓNDE sale la huella (la JCS que guardó el
+  lector), pero no impedía que el objeto cambiara por debajo. En TypeScript se rompía de dos
+  formas: una `Policy` de `parsePolicyText` cambiada después seguía dando la huella del documento
+  mientras se verificaba con lo cambiado (variante A), y un objeto plano compartido que se
+  cambiaba de A a B mientras `verifyReceipt` esperaba daba `valid: true` con la huella de B y un
+  testigo que solo está en A (variante B). En PHP la variante A también existía —las propiedades
+  de `Policy` eran públicas y escribibles—. Ninguna salió en una versión publicada.
+- **Cómo:** TypeScript congela en profundidad la `Policy` que devuelven `parsePolicyText` y
+  `validatePolicy` antes de guardar su JCS, la interfaz pasa a `readonly`, y `verifyReceipt` toma
+  la instantánea al entrar; PHP declara `readonly` las propiedades de `Policy` (PHP 8.1, que el
+  SDK ya necesitaba) y `Verifier::verify` convierte la política una vez; en Go no hacía falta
+  cambio: la huella y `ProofPolicy` salen del mismo `File`, y `ProofPolicy` copia los mapas.
+- **Congelar no basta para la variante B:** el objeto es del llamante. Lo que la cierra es no
+  volver a leerlo.
+- Pruebas: GARANTIAS G71.
