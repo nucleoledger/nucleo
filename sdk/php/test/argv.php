@@ -194,6 +194,43 @@ function pruebasDeArgv(): void
             'lanzó ' . get_class($ex) . ': ' . $ex->getMessage());
     }
 
+    // ---- el código de salida es el de la CLI, también en PHP 8.1/8.2 POSIX -----------
+    // Antes de PHP 8.3, en Linux y macOS, proc_close() devolvía -1 tras proc_get_status y el
+    // Sealer lanzaba aunque la CLI contestara bien (Sprint 49; run #130 de sdk-php-minima).
+    // Aquí, en Windows o en 8.3, estas comprobaciones no se ponen rojas: el guardián es el
+    // job sdk-php-minima del CI, en 8.1. Una respuesta de error con 3 y con 2 tiene que dar
+    // la excepción de ESE código, no la de un -1.
+    foreach ([3 => Nucleo\SealSyncError::class, 2 => Nucleo\SealIntegrityError::class] as $codigo => $clase) {
+        $c = entornoFalso('codigo' . $codigo);
+        $json = '{"ok":false,"error":"fallo de prueba","error_class":"transient"}';
+        file_put_contents($c['bin'], $ventanas
+            ? "@echo off\r\necho " . $json . "\r\nexit /b " . $codigo . "\r\n"
+            : "#!/bin/sh\nprintf '%s\\n' '" . $json . "'\nexit " . $codigo . "\n");
+        if (!$ventanas) {
+            chmod($c['bin'], 0700);
+        }
+        try {
+            (new Sealer($c['bin'], $c['dir'], $c['pass']))->status();
+            comprueba('sale con ' . $codigo . ': lanza', false, 'no lanzó');
+        } catch (Nucleo\SealError $ex) {
+            comprueba('sale con ' . $codigo . ': ' . $clase . ', exitCode ' . $codigo . ', errorClass transient',
+                get_class($ex) === $clase && $ex->exitCode === $codigo && $ex->errorClass === 'transient'
+                    && $ex->getMessage() === 'fallo de prueba',
+                get_class($ex) . ' exitCode=' . $ex->exitCode . ' errorClass=' . $ex->errorClass . ': ' . $ex->getMessage());
+        }
+        borrarArbol($c['dir']);
+    }
+    // Y con 0 y un JSON válido, no lanza: lo que rompía en 8.1 (status() de arriba ya lo
+    // ejercita; aquí, dicho).
+    $c0 = entornoFalso('codigo0');
+    try {
+        (new Sealer($c0['bin'], $c0['dir'], $c0['pass']))->status();
+        comprueba('sale con 0 y contesta: no lanza', true);
+    } catch (\Throwable $ex) {
+        comprueba('sale con 0 y contesta: no lanza', false, get_class($ex) . ': ' . $ex->getMessage());
+    }
+    borrarArbol($c0['dir']);
+
     // ---- sin política: no se inventa ninguna ---------------------------------------
     $e2 = entornoFalso('sinpolitica');
     (new Sealer($e2['bin'], $e2['dir'], $e2['pass']))->status();

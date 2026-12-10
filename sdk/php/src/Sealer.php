@@ -283,6 +283,16 @@ final class Sealer
             $err .= (string) stream_get_contents($pipes[2]);
             $estado = proc_get_status($proc);
             if (!$estado['running']) {
+                // El código de salida sale de ESTA lectura, la que ve terminar al proceso, y
+                // no de proc_close(). En Linux y macOS, antes de PHP 8.3, esta lectura ya
+                // recoge al hijo (waitpid) y proc_close() devuelve -1 después: con -1, el SDK
+                // lanzaba en TODA operación aunque la CLI hubiera contestado bien y el
+                // registro estuviera sellado. PHP 8.3 guarda ese estado (php-src PR #10250;
+                // el manual de proc_get_status lo marca en 8.3.0, con la clave "cached"),
+                // por eso el CI, que solo probaba 8.3, no lo vio, y en Windows no pasa. Lo
+                // vio el job sdk-php-minima (PHP 8.1), Sprint 49.
+                $codigoVisto = (int) $estado['exitcode'];
+                $senal = !empty($estado['signaled']) ? (int) $estado['termsig'] : 0;
                 break;
             }
             if (microtime(true) > $limite) {
@@ -302,7 +312,16 @@ final class Sealer
         $err .= (string) stream_get_contents($pipes[2]);
         fclose($pipes[1]);
         fclose($pipes[2]);
-        $code = proc_close($proc);
+        // proc_close solo libera el recurso. Su código se usa únicamente si la lectura de
+        // arriba no lo dio (-1), que en 8.3 y en Windows no ocurre.
+        $alCerrar = proc_close($proc);
+        $code = $codigoVisto !== -1 ? $codigoVisto : $alCerrar;
+        if ($senal !== 0) {
+            // Muerto por una señal (el OOM killer, un kill del panel): no contestó, y lo que
+            // hubiera escrito a medias no es un veredicto. El mismo camino que un binario que
+            // termina sin escribir su JSON.
+            throw new SealEnvironmentError(self::murioPorSenal($senal, $err));
+        }
 
         // El decodificador es el del contrato (ADR-025), el mismo que recorren los
         // vectores de testdata/vectors/cli-json/: una salida que no es JSON, o que es
@@ -338,6 +357,27 @@ final class Sealer
             );
         }
         return $j;
+    }
+
+    /**
+     * murioPorSenal redacta el error de un binario que murió por una señal.
+     */
+    private static function murioPorSenal(int $senal, string $stderr): string
+    {
+        $msg = sprintf(
+            'el binario de Núcleo murió por la señal %d sin terminar su respuesta, así que no hay ' .
+            'veredicto. El registro PUEDE haberse escrito: reintenta con la misma clave de ' .
+            'idempotencia (ADR-020 §D).',
+            $senal
+        );
+        if ($senal === 9) {
+            $msg .= ' La señal 9 suele ser el sistema matando el proceso por memoria: ver docs/OPERACION.md.';
+        }
+        $primera = trim(strtok($stderr, "\n") ?: '');
+        if ($primera !== '') {
+            $msg .= ' Detalle: ' . $primera;
+        }
+        return $msg;
     }
 
     /**
