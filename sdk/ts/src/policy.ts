@@ -687,8 +687,17 @@ export function normalizeFingerprint(s: string): string {
     else throw new Error(`huella mal formada: ${JSON.stringify(s[i])} no es una cifra hexadecimal ni un separador`);
   }
   if (out.length !== 64) throw new Error(`huella mal formada: tiene ${out.length} cifras hexadecimales y una huella tiene 64`);
+  if (out === HUELLA_DE_ETIQUETA_SOLA) throw new Error("huella mal formada: es la huella de una política vacía —el SHA-256 de la etiqueta sola—, que nunca es la de una política: el cálculo que la dio falló sin decirlo (la JCS no salió). Vuelve a calcularla con una política válida");
   return out;
 }
+
+/**
+ * HUELLA_DE_ETIQUETA_SOLA es SHA-256 de la etiqueta sin política: lo que da la receta de ADR-036
+ * cuando la JCS falla sin que nadie lo vea. Nunca es la huella de una política, así que como
+ * huella esperada es un error de uso (enmienda de ADR-036 del 2026-12-10). El valor sale de
+ * testdata/vectors/policy-fingerprint/normalizacion.json (rejected_label_only).
+ */
+const HUELLA_DE_ETIQUETA_SOLA = "f05812c5c4b7a8fd0a33b89af6150015a3440fee0254488cc426369fe877af51";
 
 /** groupFingerprint escribe una huella para personas: ocho grupos de ocho, con espacios. */
 export function groupFingerprint(h: string): string {

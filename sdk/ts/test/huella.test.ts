@@ -64,7 +64,7 @@ describe("los vectores de la huella", () => {
   it("son los de 0.10-draft, 51 casos", () => {
     expect(huellas.requires).toBe("0.10-draft");
     expect(huellas.cases.length).toBe(51);
-    expect(normalizacion.cases.length).toBe(25);
+    expect(normalizacion.cases.length).toBe(27);
   });
 
   for (const [quien, api] of apis) {

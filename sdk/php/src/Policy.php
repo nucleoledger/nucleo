@@ -76,6 +76,14 @@ final class Policy
      * de ADR-036 del 2026-12-02), en UTF-8: espacio, tabulador, LF, CR, U+00A0 y U+202F. No
      * es \s ni ctype_space; Go y TypeScript quitan estos mismos seis.
      */
+    /**
+     * HUELLA_DE_ETIQUETA_SOLA es SHA-256 de la etiqueta sin política: lo que da la receta de
+     * ADR-036 cuando la JCS falla sin que nadie lo vea. Nunca es la huella de una política, así
+     * que como huella esperada es un error de uso (enmienda de ADR-036 del 2026-12-10). Sale de
+     * testdata/vectors/policy-fingerprint/normalizacion.json (rejected_label_only).
+     */
+    private const HUELLA_DE_ETIQUETA_SOLA = 'f05812c5c4b7a8fd0a33b89af6150015a3440fee0254488cc426369fe877af51';
+
     private const SEPARADORES = [" ", "\t", "\n", "\r", "\u{00A0}", "\u{202F}"];
 
     /**
@@ -176,6 +184,9 @@ final class Policy
         }
         if (strlen($out) !== 64) {
             throw new \InvalidArgumentException(sprintf('huella mal formada: tiene %d cifras hexadecimales y una huella tiene 64', strlen($out)));
+        }
+        if ($out === self::HUELLA_DE_ETIQUETA_SOLA) {
+            throw new \InvalidArgumentException('huella mal formada: es la huella de una política vacía —el SHA-256 de la etiqueta sola—, que nunca es la de una política: el cálculo que la dio falló sin decirlo (la JCS no salió). Vuelve a calcularla con una política válida');
         }
         return $out;
     }

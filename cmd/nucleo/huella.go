@@ -49,7 +49,9 @@ func cmdPolicy(e *env, args []string) error {
 		c := f.Canonical()
 		e.out(map[string]any{"canonical": string(c)}, func() {
 			// Los bytes tal cual, sin salto de línea: es lo que va detrás de la etiqueta en
-			// la receta de ADR-036 (`printf …; nucleo policy canonical …` | sha256sum).
+			// la receta de ADR-036: c=$(nucleo policy canonical …) && printf '<etiqueta>\n%s'
+			// "$c" | sha256sum. Con && y no con { printf; nucleo; } | sha256sum, que con una
+			// política inválida resumía la etiqueta sola y salía con 0.
 			_, _ = e.stdout.Write(c)
 		})
 		return nil

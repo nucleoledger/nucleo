@@ -123,10 +123,15 @@ sys.stdout.buffer.write(jcs(v).encode("utf-8"))
 ```
 
 ```bash
-{ printf 'nucleoledger.com/policy-fingerprint@v1\n'; python3 jcs_politica.py politica.json; } | sha256sum
-# o, con la JCS de Núcleo:
-{ printf 'nucleoledger.com/policy-fingerprint@v1\n'; nucleo policy canonical --policy-file politica.json; } | sha256sum
+c=$(python3 jcs_politica.py politica.json) && printf 'nucleoledger.com/policy-fingerprint@v1\n%s' "$c" | sha256sum
+# o, con la JCS de Núcleo, que además valida la política entera:
+c=$(nucleo policy canonical --policy-file politica.json) && printf 'nucleoledger.com/policy-fingerprint@v1\n%s' "$c" | sha256sum
 ```
+
+La receta **falla si falla la JCS** (enmienda del 2026-12-10): la primera versión,
+`{ printf '…\n'; <jcs>; } | sha256sum`, resumía la etiqueta sola cuando la JCS no salía y
+terminaba con 0, y daba `f05812c5…` para cualquier política que no se pudiera serializar.
+`$(…)` no pierde nada de la JCS: termina en `}` y no lleva bytes nulos (U+0000 va escapado).
 
 `json.dumps(…, ensure_ascii=False)` escribe las cadenas como RFC 8785: escapa `"`, `\` y los
 caracteres de control (los cinco cortos y el resto como `\u00xx` en minúsculas) y deja todo lo

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -113,8 +114,8 @@ func TestNormalizeFingerprintVectores(t *testing.T) {
 		Cases []casoNormalizacion `json:"cases"`
 	}
 	leeVector(t, "normalizacion.json", &v)
-	if len(v.Cases) != 25 {
-		t.Fatalf("%d casos, se esperaban 25", len(v.Cases))
+	if len(v.Cases) != 27 {
+		t.Fatalf("%d casos, se esperaban 27", len(v.Cases))
 	}
 	for _, c := range v.Cases {
 		t.Run(c.Name, func(t *testing.T) {
@@ -189,5 +190,21 @@ func TestHuellaYPoliticaDeVerificacionDelMismoFile(t *testing.T) {
 				t.Fatalf("la huella cambió: %s, el vector dice %s", f.Fingerprint(), *c.Fingerprint)
 			}
 		})
+	}
+}
+
+// TestNormalizeRechazaLaHuellaDeLaEtiquetaSola: el valor sale del vector, no de la constante, y
+// el mensaje dice qué es y qué falló (enmienda de ADR-036 del 2026-12-10).
+func TestNormalizeRechazaLaHuellaDeLaEtiquetaSola(t *testing.T) {
+	var v struct {
+		RejectedLabelOnly string `json:"rejected_label_only"`
+	}
+	leeVector(t, "normalizacion.json", &v)
+	if v.RejectedLabelOnly != HuellaDeEtiquetaSola {
+		t.Fatalf("la constante %s no es la del vector %s", HuellaDeEtiquetaSola, v.RejectedLabelOnly)
+	}
+	_, err := NormalizeFingerprint(Grouped(v.RejectedLabelOnly))
+	if !errors.Is(err, ErrHuella) || !strings.Contains(err.Error(), "política vacía") || !strings.Contains(err.Error(), "falló") {
+		t.Fatalf("la huella de la etiqueta sola: %v", err)
 	}
 }

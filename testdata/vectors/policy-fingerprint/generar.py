@@ -414,13 +414,29 @@ NORMALIZACION = [
             "La primera cifra en ancho completo (U+FF19): no es [0-9a-f]."),
 ]
 
+# La huella de la etiqueta sola (Sprint 49; H3 de la revisión B del 2026-12-09): el SHA-256 de
+# los 39 bytes de la etiqueta, sin política. Es lo que da la receta con una JCS que falló sin
+# que nadie lo viera —con cualquier política inválida— y nunca la huella de una política (haría
+# falta una colisión de SHA-256): una huella esperada con ese valor es un error de uso, con un
+# mensaje que lo dice. Calculada aquí con hashlib y sha256sum.
+ETIQUETA_SOLA = sha(ETIQUETA)
+assert ETIQUETA_SOLA.startswith("f05812c5")
+NORMALIZACION += [
+    entrada("etiqueta-sola", ETIQUETA_SOLA,
+            "SHA-256 de la etiqueta sola, sin JCS: lo que da la receta cuando el cálculo de la JCS "
+            "falló. Bien formada, pero nunca es la huella de una política: error de uso."),
+    entrada("etiqueta-sola-agrupada-mayusculas",
+            " ".join(ETIQUETA_SOLA[k:k + 8] for k in range(0, 64, 8)).upper(),
+            "La misma, agrupada y en mayúsculas: se rechaza después de normalizar."),
+]
+
 
 def construye_normalizacion():
     for e in NORMALIZACION:
         # Comprobación del esperado escrito a mano con la regla de §3.4.
         n = "".join(ch for ch in e["input"] if ch not in SEPARADORES)
         n = "".join(ch.lower() if ch in "ABCDEF" else ch for ch in n)
-        ok = len(n) == 64 and all(ch in "0123456789abcdef" for ch in n)
+        ok = len(n) == 64 and all(ch in "0123456789abcdef" for ch in n) and n != ETIQUETA_SOLA
         if ok != e["valid"] or (ok and n != e["normalized"]):
             sys.exit("generar.py: el esperado de %s no es el de la regla" % e["name"])
         if e["valid"]:
@@ -435,6 +451,7 @@ def construye_normalizacion():
         "requires": REQUIRES,
         "against": H,
         "separators": ["U+0020", "U+0009", "U+000A", "U+000D", "U+00A0", "U+202F"],
+        "rejected_label_only": ETIQUETA_SOLA,
         "cases": NORMALIZACION,
     }
 

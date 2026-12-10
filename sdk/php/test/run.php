@@ -365,7 +365,7 @@ foreach ($huellas['cases'] as $c) {
     }
 }
 $norm = leerJSON($vectores . '/policy-fingerprint/normalizacion.json');
-igual('normalización: casos', 25, count($norm['cases']));
+igual('normalización: casos', 27, count($norm['cases']));
 foreach ($norm['cases'] as $c) {
     try {
         $n = Policy::normalizeFingerprint($c['input']);

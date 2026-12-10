@@ -403,7 +403,7 @@ inválida no tiene huella: el objeto de error de siempre y código `1`.
 | orden | `--json` | texto |
 |---|---|---|
 | `policy fingerprint` | `{"ok": true, "policy_fingerprint": "<64 hex>"}` | `huella de la política: xxxxxxxx xxxxxxxx …` —ocho grupos de ocho— y dos líneas que dicen con qué compararla |
-| `policy canonical` | `{"ok": true, "canonical": "<la JCS>"}` | los bytes de `JCS(política)` **tal cual, sin salto de línea**: lo que se resume tras la etiqueta, para la receta de ADR-036 (`{ printf 'nucleoledger.com/policy-fingerprint@v1\n'; nucleo policy canonical --policy-file P; } \| sha256sum`) |
+| `policy canonical` | `{"ok": true, "canonical": "<la JCS>"}` | los bytes de `JCS(política)` **tal cual, sin salto de línea**: lo que se resume tras la etiqueta, para la receta de ADR-036 (`c=$(nucleo policy canonical --policy-file P) && printf 'nucleoledger.com/policy-fingerprint@v1\n%s' "$c" \| sha256sum`, que falla si la política no es válida en vez de resumir la etiqueta sola) |
 
 ### `erase`
 

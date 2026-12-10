@@ -998,8 +998,10 @@ time ${timestamp.toString()}
       else throw new Error(`huella mal formada: ${JSON.stringify(s[i])} no es una cifra hexadecimal ni un separador`);
     }
     if (out.length !== 64) throw new Error(`huella mal formada: tiene ${out.length} cifras hexadecimales y una huella tiene 64`);
+    if (out === HUELLA_DE_ETIQUETA_SOLA) throw new Error("huella mal formada: es la huella de una pol\xEDtica vac\xEDa \u2014el SHA-256 de la etiqueta sola\u2014, que nunca es la de una pol\xEDtica: el c\xE1lculo que la dio fall\xF3 sin decirlo (la JCS no sali\xF3). Vuelve a calcularla con una pol\xEDtica v\xE1lida");
     return out;
   }
+  var HUELLA_DE_ETIQUETA_SOLA = "f05812c5c4b7a8fd0a33b89af6150015a3440fee0254488cc426369fe877af51";
   function groupFingerprint(h) {
     if (h.length !== 64) return h;
     return h.match(/.{8}/g).join(" ");

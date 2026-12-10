@@ -26,6 +26,13 @@ import (
 // SHA-256 de una JCS (un payload_hash también lo es), como el key ID de la ML-DSA-44.
 const EtiquetaHuella = "nucleoledger.com/policy-fingerprint@v1\n"
 
+// HuellaDeEtiquetaSola es SHA-256(EtiquetaHuella) sin política: lo que da la receta de
+// ADR-036 cuando el cálculo de la JCS falla sin que nadie lo vea. Nunca es la huella de una
+// política (haría falta una colisión de SHA-256), así que como huella esperada es un error de
+// uso (enmienda de ADR-036 del 2026-12-10). Sale de los vectores, no de este código:
+// testdata/vectors/policy-fingerprint/normalizacion.json, rejected_label_only.
+const HuellaDeEtiquetaSola = "f05812c5c4b7a8fd0a33b89af6150015a3440fee0254488cc426369fe877af51"
+
 // ErrHuella es la causa de una huella tecleada mal formada: un error de uso, nunca un «no
 // coincide» (§3.4).
 var ErrHuella = errors.New("huella mal formada")
@@ -113,6 +120,9 @@ func NormalizeFingerprint(s string) (string, error) {
 	}
 	if b.Len() != 64 {
 		return "", fmt.Errorf("%w: tiene %d cifras hexadecimales y una huella tiene 64", ErrHuella, b.Len())
+	}
+	if b.String() == HuellaDeEtiquetaSola {
+		return "", fmt.Errorf("%w: %s", ErrHuella, "es la huella de una política vacía —el SHA-256 de la etiqueta sola—, que nunca es la de una política: el cálculo que la dio falló sin decirlo (la JCS no salió). Vuelve a calcularla con una política válida")
 	}
 	return b.String(), nil
 }

@@ -10,6 +10,7 @@
     "U+00A0",
     "U+202F"
   ],
+  "rejected_label_only": "f05812c5c4b7a8fd0a33b89af6150015a3440fee0254488cc426369fe877af51",
   "cases": [
     {
       "name": "seguida-minusculas",
@@ -196,6 +197,20 @@
       "name": "cifras-de-ancho-completo",
       "input": "９c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a",
       "description": "La primera cifra en ancho completo (U+FF19): no es [0-9a-f].",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "etiqueta-sola",
+      "input": "f05812c5c4b7a8fd0a33b89af6150015a3440fee0254488cc426369fe877af51",
+      "description": "SHA-256 de la etiqueta sola, sin JCS: lo que da la receta cuando el cálculo de la JCS falló. Bien formada, pero nunca es la huella de una política: error de uso.",
+      "valid": false,
+      "normalized": null
+    },
+    {
+      "name": "etiqueta-sola-agrupada-mayusculas",
+      "input": "F05812C5 C4B7A8FD 0A33B89A F6150015 A3440FEE 0254488C C426369F E877AF51",
+      "description": "La misma, agrupada y en mayúsculas: se rechaza después de normalizar.",
       "valid": false,
       "normalized": null
     }
