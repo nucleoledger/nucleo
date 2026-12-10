@@ -545,6 +545,26 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
     - [ ] Candidatas, sin cambiar: las demás clases del SDK de PHP con propiedades públicas
           mutables (`Checkpoint`, `Cosignature`, `Note`, `Proof`, `Receipt`, `Result`,
           `SealError`, `SealResult`, `VerifyError`)
+  - [x] Sprint 49: los hallazgos de las revisiones A y B del 2026-12-09
+        (`docs/revision-externa-modelo-2026-12-09-{a,b}.md`) y el fallo real del Sealer que
+        destapó `sdk-php-minima`
+    - [x] PHP: el código de salida del Sealer sale de `proc_get_status`, no de `proc_close`
+          (PHP 8.1/8.2 en POSIX; desde v0.2.0-alpha)
+    - [x] CI: `sdk-php-minima` sella de punta a punta con el binario (`NUCLEO_BIN`)
+    - [x] TS y PHP: sin huella no hay `policy_fingerprint_mismatch` (B-H7)
+    - [x] CLI: el «no coincide» manda sobre la falta de `signerKey` (B-H8)
+    - [x] PHP: la huella tecleada exige UTF-8 válido (B-H4); `fromArray` con un testigo
+          `"0"` (B-N1)
+    - [x] Vectores: los escapes de la JCS (47 → 51), con las mutaciones de PHP y TS (B-H1)
+    - [x] `f05812c5…` rechazada como huella esperada; la receta falla si falla la JCS (B-H3)
+    - [x] La página: solo el campo vacío es «sin huella»; cambiar una entrada borra el
+          veredicto; contador de generación (A-H1/A-H2 = B-H5/B-H6); tests de la interfaz
+    - [x] `sync` con una propuesta inválida: no se reproduce, la apertura lo impide (test)
+    - [x] G68–G70, enmienda de ADR-036 del 2026-12-10, CHANGELOG, las dos revisiones, README
+    - [ ] Candidata, sin cambiar: PROTOCOL §3.4 no menciona el rechazo de `f05812c5…`
+          (decisión del dev; hoy está en la enmienda de ADR-036)
+    - [ ] Candidata: el script de Python de la ADR no aplica las reglas de §3.2 que no son de
+          JCS; la ADR lo dice («de una política YA válida»)
 - [ ] **El Sealer PHP rechaza rutas relativas del binario**
 
 ## Después del release de v0.4.0-alpha
