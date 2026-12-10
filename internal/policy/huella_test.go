@@ -150,3 +150,44 @@ func TestHuellaSinParseEsVacia(t *testing.T) {
 		t.Fatal("un File construido a mano dio huella")
 	}
 }
+
+// TestHuellaYPoliticaDeVerificacionDelMismoFile: la huella y la política con la que se
+// verifica salen del MISMO File (enmienda de ADR-036 del 2026-12-09). ProofPolicy y
+// WitnessPolicy copian los mapas: cambiar el de la política de verificación que
+// devolvieron no cambia File.Witnesses, ni la segunda que se pida, ni la huella.
+func TestHuellaYPoliticaDeVerificacionDelMismoFile(t *testing.T) {
+	var v vectoresHuella
+	leeVector(t, "fingerprint.json", &v)
+	for _, c := range v.Cases {
+		if !c.Valid {
+			continue
+		}
+		t.Run(c.Name, func(t *testing.T) {
+			f, err := Parse([]byte(c.Text))
+			if err != nil {
+				t.Fatal(err)
+			}
+			antes := len(f.Witnesses)
+			pp := f.ProofPolicy()
+			for n := range pp.Witnesses {
+				delete(pp.Witnesses, n)
+			}
+			pp.Witnesses["otro.example"] = make([]byte, 32)
+			pp.Quorum = 0
+			wp := f.WitnessPolicy()
+			for n := range wp.Witnesses {
+				delete(wp.Witnesses, n)
+			}
+			wp.Witnesses["otro.example"] = make([]byte, 32)
+			if len(f.Witnesses) != antes || f.Witnesses["otro.example"] != "" {
+				t.Fatalf("cambiar la política de verificación cambió File.Witnesses: %v", f.Witnesses)
+			}
+			if otra := f.ProofPolicy(); len(otra.Witnesses) != antes || otra.Quorum != f.Quorum {
+				t.Fatalf("la segunda ProofPolicy salió cambiada: %d testigos, quorum %d", len(otra.Witnesses), otra.Quorum)
+			}
+			if f.Fingerprint() != *c.Fingerprint {
+				t.Fatalf("la huella cambió: %s, el vector dice %s", f.Fingerprint(), *c.Fingerprint)
+			}
+		})
+	}
+}
