@@ -344,7 +344,7 @@ grupo('la huella de la política (testdata/vectors/policy-fingerprint, ADR-036)'
 // hashlib: nada se recalcula con el código bajo prueba.
 $huellas = leerJSON($vectores . '/policy-fingerprint/fingerprint.json');
 igual('huella: requires', '0.10-draft', $huellas['requires']);
-igual('huella: casos', 47, count($huellas['cases']));
+igual('huella: casos', 51, count($huellas['cases']));
 foreach ($huellas['cases'] as $c) {
     if (!$c['valid']) {
         $motivo = null;

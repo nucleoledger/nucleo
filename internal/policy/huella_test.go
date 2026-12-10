@@ -55,7 +55,7 @@ func leeVector(t *testing.T, nombre string, v any) {
 func TestHuellaVectores(t *testing.T) {
 	var v vectoresHuella
 	leeVector(t, "fingerprint.json", &v)
-	if v.Requires != "0.10-draft" || len(v.Cases) != 47 {
+	if v.Requires != "0.10-draft" || len(v.Cases) != 51 {
 		t.Fatalf("vector inesperado: requires %q, %d casos", v.Requires, len(v.Cases))
 	}
 	for _, c := range v.Cases {

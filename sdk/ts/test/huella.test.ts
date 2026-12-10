@@ -61,9 +61,9 @@ const apis: Array<[string, Api]> = [
 ];
 
 describe("los vectores de la huella", () => {
-  it("son los de 0.10-draft, 47 casos", () => {
+  it("son los de 0.10-draft, 51 casos", () => {
     expect(huellas.requires).toBe("0.10-draft");
-    expect(huellas.cases.length).toBe(47);
+    expect(huellas.cases.length).toBe(51);
     expect(normalizacion.cases.length).toBe(25);
   });
 

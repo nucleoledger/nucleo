@@ -349,6 +349,46 @@
       "same_as": "utf16-orden-referencia"
     },
     {
+      "name": "escapes-origin",
+      "group": "escapes",
+      "description": "valida-minima con un origin que lleva comilla, barra invertida, BS, FF, LF, CR, TAB, U+0001, U+001F, DEL, U+2028, U+2029 y U+FEFF en medio: la JCS escapa los siete primeros (los cinco controles con su escape corto) y U+0001 y U+001F como u0001 y u001f, en minúsculas, y deja los demás literales. El texto los trae en su forma JSON mínima.",
+      "text": "{\"origin\":\"nucleoledger.com/\\\"\\\\\\b\\f\\n\\r\\t\\u0001\\u001f  x﻿y\",\"logKey\":\"5e423033044f56a13a686799487bcbfa63dd1e39204cec27dd39a26daa615628\",\"witnesses\":{\"witness.nucleoledger.com/w1\":\"dd7e84d010aed28a416e928f50c4c09ac0f94a8f5b346548168bddb61cdb7263\"},\"quorum\":1}",
+      "valid": true,
+      "jcs": "{\"logKey\":\"5e423033044f56a13a686799487bcbfa63dd1e39204cec27dd39a26daa615628\",\"origin\":\"nucleoledger.com/\\\"\\\\\\b\\f\\n\\r\\t\\u0001\\u001f  x﻿y\",\"quorum\":1,\"witnesses\":{\"witness.nucleoledger.com/w1\":\"dd7e84d010aed28a416e928f50c4c09ac0f94a8f5b346548168bddb61cdb7263\"}}",
+      "fingerprint": "4c9cc71c824b2d2bf6a165d115c7917b20d13f2282034e94339d1dfc41d10f8c",
+      "differs_from": "politica-valida-minima"
+    },
+    {
+      "name": "escapes-origin-todo-en-u",
+      "group": "escapes",
+      "description": "La misma política con todo lo que no es ASCII imprimible escrito como escape u de JSON: la misma huella.",
+      "text": "{\"origin\":\"nucleoledger.com/\\\"\\\\\\b\\f\\n\\r\\t\\u0001\\u001f\\u007f\\u2028\\u2029x\\ufeffy\",\"logKey\":\"5e423033044f56a13a686799487bcbfa63dd1e39204cec27dd39a26daa615628\",\"witnesses\":{\"witness.nucleoledger.com/w1\":\"dd7e84d010aed28a416e928f50c4c09ac0f94a8f5b346548168bddb61cdb7263\"},\"quorum\":1}",
+      "valid": true,
+      "jcs": "{\"logKey\":\"5e423033044f56a13a686799487bcbfa63dd1e39204cec27dd39a26daa615628\",\"origin\":\"nucleoledger.com/\\\"\\\\\\b\\f\\n\\r\\t\\u0001\\u001f  x﻿y\",\"quorum\":1,\"witnesses\":{\"witness.nucleoledger.com/w1\":\"dd7e84d010aed28a416e928f50c4c09ac0f94a8f5b346548168bddb61cdb7263\"}}",
+      "fingerprint": "4c9cc71c824b2d2bf6a165d115c7917b20d13f2282034e94339d1dfc41d10f8c",
+      "same_as": "escapes-origin"
+    },
+    {
+      "name": "escapes-testigos",
+      "group": "escapes",
+      "description": "Cuatro testigos cuyos nombres llevan los mismos caracteres que escapes-origin; quorum 1.",
+      "text": "{\"origin\":\"nucleoledger.com/mi-empresa\",\"logKey\":\"5e423033044f56a13a686799487bcbfa63dd1e39204cec27dd39a26daa615628\",\"witnesses\":{\"w\\\"\\\\1\":\"dd7e84d010aed28a416e928f50c4c09ac0f94a8f5b346548168bddb61cdb7263\",\"w\\b\\f\\n\\r\\t2\":\"9ad2d5b3d3cc90105737568e1b5850035c181004e46f967da9ba21188818f004\",\"w\\u0001\\u001f3\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"w  4﻿z\":\"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2\"},\"quorum\":1}",
+      "valid": true,
+      "jcs": "{\"logKey\":\"5e423033044f56a13a686799487bcbfa63dd1e39204cec27dd39a26daa615628\",\"origin\":\"nucleoledger.com/mi-empresa\",\"quorum\":1,\"witnesses\":{\"w\\u0001\\u001f3\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"w\\b\\f\\n\\r\\t2\":\"9ad2d5b3d3cc90105737568e1b5850035c181004e46f967da9ba21188818f004\",\"w\\\"\\\\1\":\"dd7e84d010aed28a416e928f50c4c09ac0f94a8f5b346548168bddb61cdb7263\",\"w  4﻿z\":\"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2\"}}",
+      "fingerprint": "b5031123f7ca2822689ac3804dec3c8790ea23347dc2971a07366abbcd8182e9",
+      "differs_from": "politica-valida-minima"
+    },
+    {
+      "name": "escapes-testigos-todo-en-u",
+      "group": "escapes",
+      "description": "La misma, con los nombres escritos con escapes u de JSON: la misma huella.",
+      "text": "{\"origin\":\"nucleoledger.com/mi-empresa\",\"logKey\":\"5e423033044f56a13a686799487bcbfa63dd1e39204cec27dd39a26daa615628\",\"witnesses\":{\"w\\\"\\\\1\":\"dd7e84d010aed28a416e928f50c4c09ac0f94a8f5b346548168bddb61cdb7263\",\"w\\b\\f\\n\\r\\t2\":\"9ad2d5b3d3cc90105737568e1b5850035c181004e46f967da9ba21188818f004\",\"w\\u0001\\u001f3\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"w\\u007f\\u2028\\u20294\\ufeffz\":\"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2\"},\"quorum\":1}",
+      "valid": true,
+      "jcs": "{\"logKey\":\"5e423033044f56a13a686799487bcbfa63dd1e39204cec27dd39a26daa615628\",\"origin\":\"nucleoledger.com/mi-empresa\",\"quorum\":1,\"witnesses\":{\"w\\u0001\\u001f3\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"w\\b\\f\\n\\r\\t2\":\"9ad2d5b3d3cc90105737568e1b5850035c181004e46f967da9ba21188818f004\",\"w\\\"\\\\1\":\"dd7e84d010aed28a416e928f50c4c09ac0f94a8f5b346548168bddb61cdb7263\",\"w  4﻿z\":\"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2\"}}",
+      "fingerprint": "b5031123f7ca2822689ac3804dec3c8790ea23347dc2971a07366abbcd8182e9",
+      "same_as": "escapes-testigos"
+    },
+    {
       "name": "cambio-quorum",
       "group": "cambio",
       "description": "valida-dos-testigos-quorum-1 con quorum 2: otra huella.",

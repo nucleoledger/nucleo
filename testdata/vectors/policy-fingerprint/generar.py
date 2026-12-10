@@ -160,6 +160,50 @@ caso("utf16-orden-mixto", "invariancia",
      '"quorum":1}' % (O, K1, K4, K3),
      "La misma, con U+1F600 literal y U+FF61 escapado.", same_as="utf16-orden-referencia")
 
+# 2b. Los escapes de la JCS (Sprint 49; H1 de la revisión B del 2026-12-09: ningún caso
+#     llevaba un carácter que la JCS escape, y tres mutantes de jcsCadena de PHP pasaban los
+#     vectores). origin y los nombres de testigo admiten cualquier cadena no vacía, así que
+#     estos caracteres pueden aparecer en una política de verdad. RFC 8785 §3.2.2.2: " y \\
+#     con barra; \b \f \n \r \t en su forma corta; el resto de U+0000–U+001F como \u00xx en
+#     minúsculas; DEL, U+2028, U+2029 y U+FEFF, literales. Todo con chr(): el fuente no lleva
+#     invisibles.
+DEL, LS, PS, ZWNBSP = chr(0x7F), chr(0x2028), chr(0x2029), chr(0xFEFF)
+CTRL_CORTOS = chr(0x08) + chr(0x0C) + chr(0x0A) + chr(0x0D) + chr(0x09)
+CTRL_LARGOS = chr(0x01) + chr(0x1F)
+ORIGIN_ESC = "nucleoledger.com/" + '"' + chr(0x5C) + CTRL_CORTOS + CTRL_LARGOS + DEL + LS + PS + "x" + ZWNBSP + "y"
+K5 = "a1" * 32
+K6 = "b2" * 32
+TESTIGOS_ESC = [('w"' + chr(0x5C) + "1", K3), ("w" + CTRL_CORTOS + "2", K4),
+                ("w" + CTRL_LARGOS + "3", K5), ("w" + DEL + LS + PS + "4" + ZWNBSP + "z", K6)]
+
+
+def politica_esc(origin, testigos, ascii):
+    return json.dumps({"origin": origin, "logKey": K1, "witnesses": dict(testigos), "quorum": 1},
+                      ensure_ascii=ascii, separators=(",", ":"))
+
+
+# La JCS esperada de los escapes, escrita a mano (no con json.dumps): la segunda opinión.
+B = chr(0x5C)
+JCS_ORIGIN_ESC = ('"nucleoledger.com/' + B + '"' + B + B + B + "b" + B + "f" + B + "n" + B + "r" + B + "t"
+                  + B + "u0001" + B + "u001f" + DEL + LS + PS + "x" + ZWNBSP + 'y"')
+assert jcs_valor(ORIGIN_ESC) == JCS_ORIGIN_ESC, "json.dumps no escapa como RFC 8785"
+
+caso("escapes-origin", "escapes", politica_esc(ORIGIN_ESC, [(W1, K3)], False),
+     "valida-minima con un origin que lleva comilla, barra invertida, BS, FF, LF, CR, TAB, "
+     "U+0001, U+001F, DEL, U+2028, U+2029 y U+FEFF en medio: la JCS escapa los siete primeros "
+     "(los cinco controles con su escape corto) y U+0001 y U+001F como u0001 y u001f, en "
+     "minúsculas, y deja los demás literales. El texto los trae en su forma JSON mínima.",
+     differs_from="politica-valida-minima")
+caso("escapes-origin-todo-en-u", "escapes", politica_esc(ORIGIN_ESC, [(W1, K3)], True),
+     "La misma política con todo lo que no es ASCII imprimible escrito como escape u de JSON: "
+     "la misma huella.", same_as="escapes-origin")
+caso("escapes-testigos", "escapes", politica_esc(O, TESTIGOS_ESC, False),
+     "Cuatro testigos cuyos nombres llevan los mismos caracteres que escapes-origin; quorum 1.",
+     differs_from="politica-valida-minima")
+caso("escapes-testigos-todo-en-u", "escapes", politica_esc(O, TESTIGOS_ESC, True),
+     "La misma, con los nombres escritos con escapes u de JSON: la misma huella.",
+     same_as="escapes-testigos")
+
 # 3. Un miembro cambiado, otra huella.
 caso("cambio-quorum", "cambio", politica("valida-dos-testigos-quorum-2")["text"],
      "valida-dos-testigos-quorum-1 con quorum 2: otra huella.",
