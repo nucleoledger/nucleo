@@ -457,16 +457,22 @@ jobs:
   # 8.0+ y no funcionaba en 8.0 desde v0.2.0-alpha —array_is_list (Contract, que usa
   # Sealer) es de 8.1— porque el CI solo probaba 8.3 (Sprint 48). Un job aparte y no una
   # matriz del diferencial: la matriz le cambiaría el nombre a ese job, y un check
-  # requerido con el nombre viejo se quedaría esperando para siempre. Sin NUCLEO_BIN: el
-  # sellado de punta a punta ya lo prueba el diferencial en 8.3; aquí, lo que el SDK
-  # ejecuta sin el binario, contra los mismos vectores.
+  # requerido con el nombre viejo se quedaría esperando para siempre.
+  #
+  # De punta a punta, con el binario (Sprint 49): este job encontró en su primer run que el
+  # Sealer leía mal el código de salida en PHP < 8.3 POSIX —proc_close devolvía -1—, y el
+  # manejo del proceso es justo lo que cambia entre versiones de PHP. Sin el binario, el
+  # sellado de verdad solo se probaba en 8.3.
   sdk-php-minima:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.1'
@@ -480,8 +486,10 @@ jobs:
             exit 1
           }
           php scripts/ci-php-listo.php
-      - name: La suite del SDK de PHP contra los vectores compartidos, en 8.1
-        run: php sdk/php/test/run.php
+      - name: La suite del SDK de PHP contra los vectores compartidos, en 8.1 y con el binario
+        run: |
+          go build -o "$RUNNER_TEMP/nucleo" ./cmd/nucleo
+          NUCLEO_BIN="$RUNNER_TEMP/nucleo" php sdk/php/test/run.php
 
   # Los vectores ML-DSA-44 y los recibos, contra una implementación INDEPENDIENTE
   # (ADR-034, decisión 7; la opción b del dev en el Sprint 29): OpenSSL 3.5.9, compilado
