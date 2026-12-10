@@ -1,6 +1,6 @@
 # SDK de PHP de Núcleo
 
-> **Lo que tu hosting tiene que permitir, antes que nada:** PHP 8.0+ con `ext-sodium`,
+> **Lo que tu hosting tiene que permitir, antes que nada:** PHP 8.1+ con `ext-sodium`,
 > `proc_open` habilitada, el binario `nucleo` en un sistema de ficheros **sin `noexec`**, y
 > **≥ ~800 MiB de memoria virtual** por proceso. Si falta algo, el SDK lo dice en el primer
 > uso, con lo que hay que pedir:
@@ -22,7 +22,7 @@ Dos cosas, y la distinción es el ADR entero ([ADR-021](../../docs/adr/ADR-021-s
 | `Nucleo\Verifier` | verificador **nativo** de recibos `receipt@v2` | quien verifica es la contraparte: no puede tener que ejecutar el binario del emisor para comprobar el recibo del emisor |
 | `Nucleo\Sealer` | **envoltorio** del binario `nucleo` | el que escribe el ledger tiene que ser uno solo: una segunda implementación no necesita equivocarse en criptografía para romper un ledger, y lo que escriba es append-only |
 
-Sin composer, sin dependencias. Necesita PHP 8.0+ con **ext-sodium** (Ed25519) y
+Sin composer, sin dependencias. Necesita PHP 8.1+ con **ext-sodium** (Ed25519) y
 **ext-json**, que vienen con PHP desde 7.2. Si tu proveedor las ha desactivado, el
 paquete lo dice al cargarse con el nombre de la extensión.
 

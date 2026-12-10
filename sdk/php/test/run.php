@@ -405,6 +405,39 @@ foreach (['1234', substr($huellaBuena, 0, 16), '0x' . substr($huellaBuena, 2), s
 $r = Verifier::verify($vb['receipt'], array_merge($pb, ['quorum' => 0]));
 comprueba('verify: política inválida, policyFingerprint null', !$r->valid && $r->policyFingerprint === null);
 
+// Una sola política por verificación (enmienda de ADR-036 del 2026-12-09). Las propiedades
+// de Policy son readonly: escribir cualquiera, o añadir un testigo a la lista, lanza \Error
+// —un array de PHP se copia como valor, así que readonly cubre también su contenido—, y la
+// huella y el veredicto de esa Policy no cambian.
+$pol = Policy::fromText(json_encode($pb));
+$antes = Verifier::verify($vb['receipt'], $pol, ['expectedPolicyFingerprint' => $huellaBuena]);
+comprueba('readonly: el veredicto de partida vale', $antes->valid, implode(' | ', $antes->reasons));
+$escrituras = [
+    'origin' => static function (Policy $p): void { $p->origin = 'otro.example/log'; },
+    'logKey' => static function (Policy $p): void { $p->logKey = str_repeat('22', 32); },
+    'signerKey' => static function (Policy $p): void { $p->signerKey = null; },
+    'erasureKey' => static function (Policy $p): void { $p->erasureKey = str_repeat('33', 32); },
+    'retiredErasureKeys' => static function (Policy $p): void { $p->retiredErasureKeys = [['key' => str_repeat('44', 32), 'cutoff' => 1]]; },
+    'logMLDSAKey' => static function (Policy $p): void { $p->logMLDSAKey = null; },
+    'witnesses' => static function (Policy $p): void { $p->witnesses = [['name' => 'otro.example', 'key' => str_repeat('11', 32)]]; },
+    'witnesses[]' => static function (Policy $p): void { $p->witnesses[] = ['name' => 'otro.example', 'key' => str_repeat('11', 32)]; },
+    'quorum' => static function (Policy $p): void { $p->quorum = 0; },
+];
+foreach ($escrituras as $prop => $escribe) {
+    $lanzo = '';
+    try {
+        $escribe($pol);
+    } catch (\Error $e) {
+        $lanzo = $e->getMessage();
+    }
+    comprueba('readonly: escribir ' . $prop . ' lanza Error', str_contains($lanzo, 'readonly'), $lanzo === '' ? 'no lanzó' : $lanzo);
+}
+igual('readonly: la huella no cambia', $huellaBuena, $pol->getFingerprint());
+igual('readonly: el quorum no cambia', 1, $pol->quorum);
+igual('readonly: los testigos no cambian', ['witness.example/w1'], array_column($pol->witnesses, 'name'));
+$despues = Verifier::verify($vb['receipt'], $pol, ['expectedPolicyFingerprint' => $huellaBuena]);
+igual('readonly: el veredicto no cambia', $antes->toArray(), $despues->toArray());
+
 grupo('el verificador no lanza con ninguna entrada');
 $politica = politicaDelVector(leerJSON($vectores . '/receipt/valido-1-cosignature.json')['policy']);
 $basura = [

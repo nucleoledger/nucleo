@@ -27,14 +27,14 @@ final class Policy
     /** LARGO_MLDSA es la longitud en hexadecimal de una clave pública ML-DSA-44: 1312 bytes. */
     private const LARGO_MLDSA = 2624;
 
-    public string $origin;
-    public string $logKey;
-    public ?string $signerKey;
+    public readonly string $origin;
+    public readonly string $logKey;
+    public readonly ?string $signerKey;
     /**
      * erasureKey es la pública que autoriza las supresiones (ADR-032), o null. Este
      * verificador la lee y no la usa: un recibo no depende de ella.
      */
-    public ?string $erasureKey;
+    public readonly ?string $erasureKey;
     /**
      * retiredErasureKeys son las claves de supresión retiradas con su corte (ADR-033,
      * PROTOCOL 0.8-draft §3.2), como lista de pares en el orden del documento, o null si
@@ -43,23 +43,24 @@ final class Policy
      *
      * @var array<int, array{key: string, cutoff: int}>|null
      */
-    public ?array $retiredErasureKeys;
+    public readonly ?array $retiredErasureKeys;
     /**
      * logMLDSAKey es la clave pública ML-DSA-44 del log en hexadecimal (ADR-034), o null.
      * Con ella, todo recibo tiene que traer al menos una línea de esa clave y todas tienen
      * que medir 2420 bytes; este verificador NO verifica la firma y lo dice.
      */
-    public ?string $logMLDSAKey;
+    public readonly ?string $logMLDSAKey;
     /** @var array<int, array{name: string, key: string}> los testigos, en orden */
-    public array $witnesses;
-    public int $quorum;
+    public readonly array $witnesses;
+    public readonly int $quorum;
 
     /**
      * canonical es la JCS del árbol JSON que validó el lector, guardada al leer: de ahí, y
      * solo de ahí, sale la huella (ADR-036, aceptación 4). Nunca se vuelve a serializar el
-     * objeto: el modelo ya no es el documento.
+     * objeto: el modelo ya no es el documento. readonly como las públicas, y por eso sin
+     * valor por defecto: llega por el constructor, que build llama con ella al final.
      */
-    private string $canonical = '';
+    private readonly string $canonical;
 
     /** FINGERPRINT_LABEL es la etiqueta de separación de dominio, con su salto de línea. */
     public const FINGERPRINT_LABEL = "nucleoledger.com/policy-fingerprint@v1\n";
@@ -77,7 +78,14 @@ final class Policy
      */
     private const SEPARADORES = [" ", "\t", "\n", "\r", "\u{00A0}", "\u{202F}"];
 
-    private function __construct(string $origin, string $logKey, ?string $signerKey, ?string $erasureKey, ?array $retiredErasureKeys, ?string $logMLDSAKey, array $witnesses, int $quorum)
+    /**
+     * Las propiedades son readonly (enmienda de ADR-036 del 2026-12-09): la huella que se
+     * informa es la de la política con la que se verificó, y una Policy que se pudiera
+     * cambiar después de leerla dejaría de ser esa política mientras su huella, que sale de
+     * $canonical, seguía siendo la del documento. Escribir cualquiera lanza \Error; como un
+     * array de PHP es un valor, `$p->witnesses[] = …` también. Para otra política, se lee otra.
+     */
+    private function __construct(string $origin, string $logKey, ?string $signerKey, ?string $erasureKey, ?array $retiredErasureKeys, ?string $logMLDSAKey, array $witnesses, int $quorum, string $canonical)
     {
         $this->origin = $origin;
         $this->logKey = $logKey;
@@ -87,6 +95,7 @@ final class Policy
         $this->logMLDSAKey = $logMLDSAKey;
         $this->witnesses = $witnesses;
         $this->quorum = $quorum;
+        $this->canonical = $canonical;
     }
 
     /**
@@ -122,10 +131,7 @@ final class Policy
         if (!$p->atEnd()) {
             throw new VerifyError(sprintf('hay contenido después del objeto (posición %d)', $p->pos()), 'trailing');
         }
-        $pol = self::build($obj);
-        // Solo de un documento ya válido: una política rechazada no tiene huella.
-        $pol->canonical = self::jcsDelArbol($obj);
-        return $pol;
+        return self::build($obj);
     }
 
     /**
@@ -413,7 +419,10 @@ final class Policy
                 }
             }
         }
-        return new self($origin, $logKey, $signerKey, $erasureKey, $retiradas, $logMLDSAKey, $witnesses, $q);
+        // La JCS del árbol, solo de un documento que ya pasó todas las reglas: una política
+        // rechazada no tiene huella (y jcsDelArbol no sabe escribir los tipos que el lector
+        // admite y las reglas rechazan, como un array o un booleano).
+        return new self($origin, $logKey, $signerKey, $erasureKey, $retiradas, $logMLDSAKey, $witnesses, $q, self::jcsDelArbol($obj));
     }
 
     /**

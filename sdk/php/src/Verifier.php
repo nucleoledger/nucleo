@@ -31,7 +31,19 @@ final class Verifier
     public static function verify(string $receipt, $policy, array $options = []): Result
     {
         try {
-            return self::conHuella(self::run($receipt, $policy), $policy, $options);
+            // La política se convierte UNA vez (enmienda de ADR-036 del 2026-12-09), y de esa
+            // Policy, que es inmutable, salen la verificación y la huella. Antes se convertía
+            // dos veces, una para cada cosa: con un array o un texto daba lo mismo, pero el
+            // principio es el de TypeScript, y no depende de que lo dé.
+            $pol = null;
+            $errPol = null;
+            try {
+                $pol = self::asPolicy($policy);
+            } catch (VerifyError $e) {
+                // Inválida: el resultado lo dirá cuando toque, después de leer el recibo.
+                $errPol = $e;
+            }
+            return self::conHuella(self::run($receipt, $pol, $errPol), $pol, $options);
         } catch (\Throwable $e) {
             // Red de seguridad. Si algo dentro lanza pese a todo, quien llama recibe un
             // veredicto negativo con la razón, no una excepción. La promesa de esta
@@ -45,18 +57,13 @@ final class Verifier
 
     /**
      * conHuella añade al resultado la huella de la política y, con una huella esperada, la
-     * compara. La huella sale de la JCS que guardó el lector (ADR-036, aceptación 4).
-     *
-     * @param Policy|array|string $policy
+     * compara. La huella sale de la JCS que guardó el lector (ADR-036, aceptación 4), de la
+     * MISMA Policy con la que se verificó; null si la política no era válida (no tiene
+     * huella, y el resultado ya lo dice).
      */
-    private static function conHuella(Result $r, $policy, array $options): Result
+    private static function conHuella(Result $r, ?Policy $pol, array $options): Result
     {
-        $huella = null;
-        try {
-            $huella = self::asPolicy($policy)->getFingerprint();
-        } catch (VerifyError $e) {
-            // Política inválida: no tiene huella, y el resultado ya lo dice.
-        }
+        $huella = $pol?->getFingerprint();
         $r->policyFingerprint = $huella;
         if (!array_key_exists('expectedPolicyFingerprint', $options)) {
             return $r;
@@ -76,8 +83,8 @@ final class Verifier
         return $fuera;
     }
 
-    /** @param Policy|array|string $policy */
-    private static function run(string $receipt, $policy): Result
+    /** run verifica con la Policy ya convertida, o dice por qué no la hay ($errPol). */
+    private static function run(string $receipt, ?Policy $pol, ?VerifyError $errPol): Result
     {
         $r = new Result();
 
@@ -92,7 +99,9 @@ final class Verifier
         // fichero de configuración, de un formulario, de un JSON pegado a mano. Una
         // función que promete no lanzar tiene que cumplirlo con TODAS sus entradas.
         try {
-            $pol = self::asPolicy($policy);
+            if ($pol === null) {
+                throw $errPol ?? new VerifyError('la política no es un objeto, un array ni un texto');
+            }
             if ($pol->signerKey === null) {
                 throw new VerifyError('falta signerKey: la clave del firmante de bloques tiene que venir en la política (ADR-017)');
             }

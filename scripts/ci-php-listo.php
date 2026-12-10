@@ -21,9 +21,10 @@ declare(strict_types=1);
 
 $fallos = [];
 
-// La versión mínima que el SDK declara (sdk/php/README.md).
-if (PHP_VERSION_ID < 80000) {
-    $fallos[] = sprintf('PHP %s: el SDK necesita 8.0 o superior', PHP_VERSION);
+// La versión mínima que el SDK declara (sdk/php/README.md): 8.1, por array_is_list
+// (Contract, que usa Sealer) y por las propiedades readonly de Policy.
+if (PHP_VERSION_ID < 80100) {
+    $fallos[] = sprintf('PHP %s: el SDK necesita 8.1 o superior', PHP_VERSION);
 }
 
 foreach (['sodium' => 'Ed25519', 'json' => 'JSON'] as $ext => $para) {
