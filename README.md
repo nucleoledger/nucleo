@@ -73,12 +73,12 @@ What this does **not** cover is listed, with numbers, in [GARANTIAS](docs/GARANT
 
 **v0.6.0-alpha.** Alpha software: **no professional security audit has been performed,
 and nobody runs it in production.** Every review listed below was an adversarial review by
-AI models — fifteen rounds, counted under [Security & audits](#security--audits) — not by a
+AI models — seventeen rounds, counted under [Security & audits](#security--audits) — not by a
 security firm.
 
 What this alpha has behind it, each item checked rather than claimed:
 
-- **Fifteen adversarial rounds; three of them executed exploits** (the audits of 0.2-draft),
+- **Seventeen adversarial rounds; three of them executed exploits** (the audits of 0.2-draft),
   **and every one of those exploits is kept as a regression test** — the last to get one, the
   receipt of a block signed by a foreign key under the real checkpoint
   ([ADR-017](docs/adr/ADR-017-politica-raiz-de-confianza.md)), is a shared vector that Go,
@@ -423,7 +423,7 @@ The record of the pre-publication rounds is in
 [ADR-013](docs/adr/ADR-013-auditoria-pre-publica.md); the post-publication audits are in
 ADR-016, ADR-017 and ADR-018 and in the CHANGELOG.
 
-**Then seven reviews from outside the project, and an operations rehearsal.** A model with no
+**Then nine reviews from outside the project, and an operations rehearsal.** A model with no
 access to the repository's history read the public tree and found, among others, a genuine
 receipt that two of the three verifiers rejected whenever the clock did not land on a whole
 second ([ADR-019](docs/adr/ADR-019-resolucion-temporal.md)), and receipt vectors generated
@@ -445,15 +445,24 @@ two reviewed everything changed since v0.3.1-alpha, the erasure authority first
 void event of [ADR-035](docs/adr/ADR-035-anulacion-de-facturas.md) and canonical base64— and
 found that two concurrent `nucleo void` could seal two voids of the same record; the fix
 checks again inside the sealing retry, and the same pattern was fixed in `erase`
-([report](docs/revision-externa-modelo-2026-11-25.md)). Each report says where every finding was
+([report](docs/revision-externa-modelo-2026-11-25.md)). Three more reviewed the policy fingerprint
+of [ADR-036](docs/adr/ADR-036-huella-de-la-politica.md) before v0.7.0-alpha. The first, on
+2026-12-07, was cut short by its model provider; its one partial lead —policy objects could be
+changed after reading them— was confirmed and fixed with a second variant found while preparing
+the fix ([report](docs/revision-externa-modelo-2026-12-07.md)); being incomplete, it is not counted as a round. The other two, on 2026-12-09,
+found two flaws of the verification page, missing JCS escapes in the vectors, a recipe that
+hashed the label alone when the policy was invalid, and smaller differences between the CLI and
+the SDKs ([report A](docs/revision-externa-modelo-2026-12-09-a.md),
+[report B](docs/revision-externa-modelo-2026-12-09-b.md); B is from the same model family as the
+implementer, so less independent). Each report says where every finding was
 closed, with its commit and its test. One more, on 2026-10-17, read only the documentation
 changed before the v0.4.0-alpha tag and found nothing blocking
 ([report](docs/revision-externa-modelo-20261017.md)); it is not counted as a round.
 
-**How the fifteen rounds are counted:** four before the first release
+**How the seventeen rounds are counted:** four before the first release
 ([ADR-013](docs/adr/ADR-013-auditoria-pre-publica.md), its table); the review after
 `v0.1.0-alpha` that led to ADR-014 and ADR-015; the three audits of 0.2-draft (ADR-016,
-ADR-017, ADR-018); and the seven reviews of the code with a report in `docs/revision-externa-*`.
+ADR-017, ADR-018); and the nine reviews of the code with a report in `docs/revision-externa-*` (the incomplete one of 2026-12-07 is not counted).
 
 The operations rehearsal and the
 integration example are in the [status](#status) above and in the CHANGELOG.

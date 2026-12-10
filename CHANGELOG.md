@@ -52,6 +52,19 @@ codes, and any golden test vector in `testdata/vectors/`.
     and both the verdict and the fingerprint come from it; nothing reads the caller's object
     again. Changing a policy object after reading it, or while `verifyReceipt` is waiting,
     cannot make a receipt valid under another policy's fingerprint.
+  - **What the fingerprint does not say** (ADR-036, amendment of 2026-12-10, from the reviews of
+    2026-12-09): with an invalid policy there is no fingerprint, so there is no
+    `policy_fingerprint_mismatch` either —the receipt is not valid because of the policy, with
+    its reason—; `verify-receipt` reports a mismatch (exit 2) even when the policy also lacks
+    `signerKey`; `f05812c5…`, the SHA-256 of the label alone, is rejected as an expected
+    fingerprint, because it is what a calculation whose JCS failed gives, never a policy's; and
+    the PHP SDK rejects a typed fingerprint that is not valid UTF-8. The recipe without Núcleo
+    now fails when the JCS fails: `c=$(nucleo policy canonical --policy-file P) && printf
+    'nucleoledger.com/policy-fingerprint@v1\n%s' "$c" | sha256sum`. The vectors cover the
+    characters the JCS escapes (51 fingerprint cases, 27 normalization cases).
+  - **The verification page**, again: only an empty field means «no expected fingerprint» —an
+    em space or a BOM alone is «not a fingerprint»—, and changing the link or any input clears
+    the verdict on screen, so a «coincide» never stays next to inputs it was not computed from.
 
 ### Changed
 
@@ -72,6 +85,20 @@ codes, and any golden test vector in `testdata/vectors/`.
 
 ### Fixed
 
+- **PHP SDK: on Linux and macOS with PHP 8.1 or 8.2, every `Sealer` operation threw, although
+  the CLI had answered and the record was sealed.** `Sealer` waited with `proc_get_status()` and
+  then took the exit code from `proc_close()`; on POSIX before PHP 8.3 the status call that sees
+  the process exit already reaps it, and `proc_close()` returns -1, which the SDK read as a
+  failure (`SealError` «el sellado falló sin decir por qué»). PHP 8.3 caches that status (php-src
+  PR #10250), and Windows is not affected, which is why it was never seen: CI only ran 8.3. The
+  loop exists since **v0.2.0-alpha** (`46d00ac`, the first PHP SDK). If you got that error, the
+  record **was** written: retrying with the same idempotency key returns it (ADR-020 §D) instead
+  of sealing it again. The exit code now comes from the status call; a binary killed by a
+  signal is a `SealEnvironmentError` that says so. CI now runs the PHP suite on 8.1, end to end
+  with the binary (job `sdk-php-minima`).
+- **PHP SDK: `Policy::fromArray()` rejected a witness named `"0"`**, which `fromText()` and the
+  TypeScript SDK accept: `json_encode` wrote `['0' => K]` as a list. It fails closed —no wrong
+  fingerprint, no wrong verdict—. Since v0.2.0-alpha.
 - **The PHP SDK said «PHP 8.0+», but has needed PHP 8.1 since v0.2.0-alpha.** `Nucleo\Contract`
   calls `array_is_list()`, which only exists since 8.1, so on 8.0 these public methods die with
   «Call to undefined function»: since v0.2.0-alpha, `Contract::intListField()` with the field

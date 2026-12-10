@@ -5,7 +5,9 @@ final; vectores en `testdata/vectors/policy-fingerprint/`; **implementada en el 
 (2026-12-03, sin publicar): Go (`internal/policy/huella.go`, `nucleo policy`, `sync`,
 `reconcile`, `verify-receipt --expect-fingerprint`), los SDK de TypeScript y PHP y la página, con
 el diferencial comparando la huella (GARANTIAS G68–G70); con la enmienda del 2026-12-09 (Sprint
-48), una sola instantánea de la política por verificación (G71). Propuesta el
+48), una sola instantánea de la política por verificación (G71); y con la del 2026-12-10 (Sprint 49), la
+receta que falla, la huella de la etiqueta sola, la regla de la huella null y el orden de la CLI.
+Propuesta el
 2026-12-02 (Sprint 45) · **Fecha:** 2026-12-02 · **Fuentes:**
 - PROTOCOL 0.9-draft §3.1 («the policy has to arrive authenticated by some other means») y
   §3.2 (la política como formato de cable);
@@ -426,3 +428,31 @@ instantánea se toma de forma síncrona, antes del primer `await`.
 - **Congelar no basta para la variante B:** el objeto es del llamante. Lo que la cierra es no
   volver a leerlo.
 - Pruebas: GARANTIAS G71.
+
+### Enmienda del 2026-12-10 (Sprint 49): la receta, la etiqueta sola, la huella null y el orden de la CLI
+
+De los hallazgos de las revisiones del 2026-12-09 (`docs/revision-externa-modelo-2026-12-09-a.md` y
+`-b.md`). Ninguna cambia el formato ni la huella de ninguna política: PROTOCOL no cambia.
+
+1. **La receta «sin Núcleo» falla si falla la JCS.** La de la decisión 2,
+   `{ printf '<etiqueta>\n'; <jcs>; } | sha256sum`, resumía la etiqueta sola cuando la JCS no salía, y
+   terminaba con 0. La nueva, arriba en la decisión 2:
+   `c=$(<jcs>) && printf 'nucleoledger.com/policy-fingerprint@v1\n%s' "$c" | sha256sum`. Con
+   `nucleo policy canonical`, que valida la política entera, una política inválida no imprime nada y
+   sale con 1. El script de Python sigue siendo para una política **ya válida**: falla con un miembro
+   repetido o un valor que una política no tiene, pero no aplica las demás reglas de §3.2.
+2. **`f05812c5c4b7a8fd0a33b89af6150015a3440fee0254488cc426369fe877af51` nunca es una huella esperada.**
+   Es SHA-256 de la etiqueta sola, lo que daba la receta vieja con cualquier política inválida; ser la
+   huella de una política pediría una colisión de SHA-256. Go, TypeScript, PHP y la página lo rechazan
+   al normalizar, como error de uso, con un mensaje que dice que es la huella de una política vacía y
+   que el cálculo que la dio falló. Está en `normalizacion.json` (`rejected_label_only` y dos casos).
+3. **Sin huella no hay «no coincide».** Con una política inválida no hay huella (decisión 1), así que no
+   se comparó nada: el resultado no lleva `policy_fingerprint_mismatch`, y el recibo no vale por la
+   política, con su motivo. Puede ser la política del contrato con un miembro de una versión futura del
+   protocolo. Una huella esperada mal formada sigue siendo error de uso.
+4. **En la CLI, el «no coincide» manda.** `verify-receipt --expect-fingerprint` con una huella distinta
+   sale con 2, `policy_fingerprint_mismatch` y la huella, aunque a la política le falte también la
+   `signerKey`; sin esa diferencia, la falta de `signerKey` es el error de uso de siempre (código 1).
+   Así la CLI dice lo mismo que TypeScript y PHP.
+
+Pruebas: GARANTIAS G68–G70.
