@@ -422,7 +422,7 @@ describe("la huella de la política en la página", () => {
     }
     const css = readFileSync(htmlPath, "utf8");
     expect(css).toContain(".huella .grupo { white-space: nowrap; }");
-    // Las reglas de la huella no parten palabras (el break-all de las celdas <dd> no la toca).
+    // Las reglas de la huella no parten palabras.
     expect(css.split("\n").filter((l) => l.includes(".huella") && l.includes("break-"))).toEqual([]);
     expect(css).toContain("window.NUCLEO_HUELLA_HTML(hu, !!esperada)");
   });
@@ -451,6 +451,21 @@ describe("la huella de la política en la página", () => {
     const css = readFileSync(htmlPath, "utf8");
     expect(css).toMatch(/\.huella \.huella-par \{[^}]*grid-template-columns: max-content 1fr/);
     expect(css).toContain(".huella .huella-mono, .huella .huella-par { font-family: ui-monospace");
+  });
+
+  it("a 390 px la tabla del recibo no parte palabras ni fechas (Sprint 48)", () => {
+    const html = readFileSync(htmlPath, "utf8");
+    // Sin break-all en ninguna parte: partía «(cédula 171 / 2345678)» y «nucleoledge / r.com».
+    expect(html).not.toContain("break-all");
+    // overflow-wrap: anywhere, y no break-word: es el único que cuenta para el ancho mínimo de
+    // la columna de la rejilla, así que un hash sin espacios sigue cabiendo y el texto normal
+    // solo se parte entre palabras.
+    expect(html).toMatch(/\bdd \{[^}]*word-break: normal;[^}]*overflow-wrap: anywhere;[^}]*min-width: 0;/);
+    expect(html).toMatch(/@media \(max-width: 560px\) \{[^}]*\bdl \{ grid-template-columns: 1fr; \}/);
+    // Cada instante de los relojes, entero: «2026-09-06T14:32:00Z» no se parte en el guion.
+    expect(html).toContain(".instante { white-space: nowrap; }");
+    expect(html).toContain('<span class="instante">${escapa(r.declaredTime ?? "—")}</span>');
+    expect(html).toContain('\'<span class="instante">\' + escapa(r.provableTime) + "</span>"');
   });
 
   it("«NO coincide»: sin tabla ni relojes, una sola línea; el veredicto sigue siendo NO válido", () => {

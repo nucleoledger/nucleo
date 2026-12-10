@@ -53,9 +53,16 @@
   .veredicto.mal { color: var(--mal); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .9rem; margin: 0; }
   dt { color: var(--tenue); }
-  dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9rem; word-break: break-all; }
+  /* Antes word-break partía cualquier palabra: a 390 px («(cédula 171 / 2345678)», «nucleoledge / r.com»).
+     overflow-wrap: anywhere y no break-word: es el único que cuenta para el ancho mínimo de la
+     columna de la rejilla, así que un hash sin espacios sigue cabiendo y el texto normal solo se
+     parte entre palabras (Sprint 48). */
+  dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9rem; word-break: normal; overflow-wrap: anywhere; min-width: 0; }
+  @media (max-width: 560px) { dl { grid-template-columns: 1fr; } dt { margin-top: .45rem; } }
   .relojes { margin: 1rem 0 0; padding: .85rem 1rem; border-left: 3px solid var(--borde); background: #f6f5f1; }
   .relojes p { margin: .2rem 0; }
+  /* Un instante, entero: «2026-09-06T14:32:00Z» se partía en el guion. */
+  .instante { white-space: nowrap; }
   .etiqueta { font-weight: 700; }
   .nota { color: var(--tenue); font-size: .9rem; margin-top: .5rem; }
   /* La advertencia legal NO es letra pequeña. Un recibo verificado es justo el
@@ -269,11 +276,11 @@
         ${bloqueHuella}
         <dl>${filas.map(([k, v]) => `<dt>${escapa(k)}</dt><dd>${escapa(v)}</dd>`).join("")}</dl>
         <div class="relojes">
-          <p><span class="etiqueta">Tiempo declarado:</span> ${escapa(r.declaredTime ?? "—")}
+          <p><span class="etiqueta">Tiempo declarado:</span> <span class="instante">${escapa(r.declaredTime ?? "—")}</span>
              <span class="hint">— lo puso quien emitió el registro. Puede mentir.</span></p>
           <p><span class="etiqueta">Tiempo demostrable:</span> ${
             r.provableTime
-              ? escapa(r.provableTime) + ' <span class="hint">— lo firmó un testigo que vio el log en ese momento.</span>'
+              ? '<span class="instante">' + escapa(r.provableTime) + "</span>" + ' <span class="hint">— lo firmó un testigo que vio el log en ese momento.</span>'
               : '<strong>SIN TIEMPO DEMOSTRABLE</strong> <span class="hint">— ningún testigo que aceptes respalda una fecha.</span>'
           }</p>
         </div>
