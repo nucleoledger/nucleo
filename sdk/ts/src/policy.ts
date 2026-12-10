@@ -637,6 +637,20 @@ export function policyCanonical(p: Policy): string {
   return JCS_DE_POLITICA.get(v)!;
 }
 
+/**
+ * instantaneaDePolitica es la copia validada e inmutable de una política con la que se hace
+ * UNA verificación (enmienda de ADR-036 del 2026-12-09). Si la política salió de
+ * parsePolicyText ya lo es (está congelada y en JCS_DE_POLITICA) y se usa tal cual; si no,
+ * validatePolicy hace una nueva, congelada, del estado del objeto en este instante. Es
+ * síncrona a propósito: quien la llama la toma antes del primer await, y de ahí en adelante
+ * nada vuelve a leer el objeto del llamante. Lanza si la política no es válida. No se exporta
+ * desde index.ts: es de verifyReceipt.
+ */
+export function instantaneaDePolitica(p: unknown): Policy {
+  if (typeof p === "object" && p !== null && JCS_DE_POLITICA.has(p as Policy)) return p as Policy;
+  return validatePolicy(p);
+}
+
 /** huellaDe es la huella de una política ya leída o de un objeto que se valida. */
 export async function huellaDe(p: Policy): Promise<string> {
   return toHex(await sha256(utf8(POLICY_FINGERPRINT_LABEL + policyCanonical(p))));

@@ -977,6 +977,10 @@ time ${timestamp.toString()}
     const v = validatePolicy(p);
     return JCS_DE_POLITICA.get(v);
   }
+  function instantaneaDePolitica(p) {
+    if (typeof p === "object" && p !== null && JCS_DE_POLITICA.has(p)) return p;
+    return validatePolicy(p);
+  }
   async function huellaDe(p) {
     return toHex(await sha256(utf8(POLICY_FINGERPRINT_LABEL + policyCanonical(p))));
   }
@@ -1025,7 +1029,13 @@ time ${timestamp.toString()}
   ];
   async function verifyReceipt(receipt, policy, options = {}) {
     try {
-      return await conHuella(await verificar(receipt, policy), policy, options);
+      let v;
+      try {
+        v = { policy: instantaneaDePolitica(policy) };
+      } catch (e) {
+        v = { error: e };
+      }
+      return await conHuella(await verificar(receipt, v), v, options);
     } catch (e) {
       return {
         valid: false,
@@ -1067,12 +1077,8 @@ time ${timestamp.toString()}
       policyFingerprint: policyFingerprint2
     };
   }
-  async function conHuella(r, policy, options) {
-    let huella = null;
-    try {
-      huella = await huellaDe(policy);
-    } catch {
-    }
+  async function conHuella(r, v, options) {
+    const huella = v.policy === void 0 ? null : await huellaDe(v.policy);
     const out = { ...r, policyFingerprint: huella };
     if (options.expectedPolicyFingerprint === void 0) return out;
     let esperada;
@@ -1088,8 +1094,7 @@ time ${timestamp.toString()}
     if (e instanceof Error) return e.message;
     return String(e);
   }
-  function parsePolicy(p) {
-    const v = validatePolicy(p);
+  function parsePolicy(v) {
     if (v.signerKey === void 0) {
       throw new Error("falta signerKey: la clave del firmante de bloques tiene que venir en la pol\xEDtica (ADR-017)");
     }
@@ -1121,7 +1126,7 @@ time ${timestamp.toString()}
     }
     return raw;
   }
-  async function verificar(receipt, policy) {
+  async function verificar(receipt, v) {
     const reasons = [];
     const fail = (why) => ({
       valid: false,
@@ -1149,15 +1154,16 @@ time ${timestamp.toString()}
     }
     let claves;
     try {
-      claves = parsePolicy(policy);
+      if (v.policy === void 0) throw v.error;
+      claves = parsePolicy(v.policy);
     } catch (e) {
       return fail(`la pol\xEDtica no se pudo leer: ${mensaje(e)}`);
     }
     const cosigners = [];
     const ignored = [];
-    if (p.checkpoint.origin !== policy.origin) {
+    if (p.checkpoint.origin !== claves.origin) {
       reasons.push(
-        `el recibo es del log ${JSON.stringify(p.checkpoint.origin)} y la pol\xEDtica espera ${JSON.stringify(policy.origin)}`
+        `el recibo es del log ${JSON.stringify(p.checkpoint.origin)} y la pol\xEDtica espera ${JSON.stringify(claves.origin)}`
       );
     }
     if (!isCanonicalJCS(p.headerJSON)) {
@@ -1189,7 +1195,7 @@ time ${timestamp.toString()}
       }
     }
     const logKey = claves.logKey;
-    const logId = await keyId(sha256, policy.origin, ALG_ED25519, logKey);
+    const logId = await keyId(sha256, claves.origin, ALG_ED25519, logKey);
     let logSigned = false;
     const idDe = (name, id) => `${name}
 ${id}`;
@@ -1199,11 +1205,11 @@ ${id}`;
     }
     const contados = /* @__PURE__ */ new Set();
     let firmasAdicionalesDelLog = 0;
-    const mldsaId = claves.logMLDSAKey === null ? null : await mldsaKeyId(policy.origin, claves.logMLDSAKey);
+    const mldsaId = claves.logMLDSAKey === null ? null : await mldsaKeyId(claves.origin, claves.logMLDSAKey);
     let lineasMLDSA = 0;
     let earliest = null;
     for (const sig of p.note.sigs) {
-      if (sig.name === policy.origin && sig.keyId === logId) {
+      if (sig.name === claves.origin && sig.keyId === logId) {
         if (!await verifyEd25519(logKey, sig.signature, p.note.textBytes)) {
           reasons.push("la firma del log no verifica");
           continue;
@@ -1211,7 +1217,7 @@ ${id}`;
         logSigned = true;
         continue;
       }
-      if (mldsaId !== null && sig.name === policy.origin && sig.keyId === mldsaId) {
+      if (mldsaId !== null && sig.name === claves.origin && sig.keyId === mldsaId) {
         if (sig.signature.length !== MLDSA44_SIGNATURE_SIZE) {
           reasons.push(
             `la firma post-cu\xE1ntica del log (ML-DSA-44) de la clave que fija la pol\xEDtica mide ${sig.signature.length} bytes y una ML-DSA-44 mide ${MLDSA44_SIGNATURE_SIZE}`
@@ -1223,7 +1229,7 @@ ${id}`;
         continue;
       }
       const w = witnesses.get(idDe(sig.name, sig.keyId));
-      if (!w && sig.name === policy.origin && sig.signature.length === MLDSA44_SIGNATURE_SIZE) {
+      if (!w && sig.name === claves.origin && sig.signature.length === MLDSA44_SIGNATURE_SIZE) {
         firmasAdicionalesDelLog++;
         continue;
       }

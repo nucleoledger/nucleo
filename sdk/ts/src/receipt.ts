@@ -13,7 +13,7 @@ import { isCanonicalJCS } from "./jcs.js";
 import { leafHash, verifyInclusion } from "./merkle.js";
 import { ALG_COSIGNATURE_V1, ALG_ED25519, keyId, parseNote, type Note } from "./note.js";
 import { parseProof, type TlogProof } from "./proof.js";
-import { huellaDe, normalizeFingerprint, POLICY_FINGERPRINT_MISMATCH, validatePolicy, type Policy } from "./policy.js";
+import { huellaDe, instantaneaDePolitica, normalizeFingerprint, POLICY_FINGERPRINT_MISMATCH, type Policy } from "./policy.js";
 
 /** MAGIC es la primera línea de un recibo. */
 /**
@@ -243,7 +243,18 @@ interface Parsed {
  */
 export async function verifyReceipt(receipt: string, policy: Policy, options: VerifyOptions = {}): Promise<Result> {
   try {
-    return await conHuella(await verificar(receipt, policy), policy, options);
+    // UNA instantánea de la política, tomada aquí, de forma síncrona, antes del primer await
+    // (enmienda de ADR-036 del 2026-12-09). De ella salen la verificación y la huella, y
+    // nada vuelve a leer `policy`: si el llamante la cambia mientras esto espera —una
+    // configuración compartida que se recarga—, el veredicto y la huella siguen siendo los
+    // de la política que había al llamar, y los dos de la misma.
+    let v: Instantanea;
+    try {
+      v = { policy: instantaneaDePolitica(policy) };
+    } catch (e) {
+      v = { error: e };
+    }
+    return await conHuella(await verificar(receipt, v), v, options);
   } catch (e) {
     // Red de seguridad. Si algo dentro lanza pese a todo —un fallo de
     // WebCrypto, un caso que no se previó—, quien llama recibe un veredicto
@@ -306,16 +317,19 @@ function invalido(reasons: string[], policyFingerprint: string | null): Result {
 }
 
 /**
- * conHuella añade al resultado la huella de la política y, con una huella esperada, la
- * compara. La huella sale de la JCS que guardó el lector (ADR-036, aceptación 4).
+ * Instantanea es la política de una verificación, ya validada e inmutable, o el error de por
+ * qué no lo es (el resultado lo dice cuando toca, después de leer el recibo, como siempre).
  */
-async function conHuella(r: Result, policy: Policy, options: VerifyOptions): Promise<Result> {
-  let huella: string | null = null;
-  try {
-    huella = await huellaDe(policy);
-  } catch {
-    // Política inválida: no tiene huella, y el resultado ya lo dice.
-  }
+type Instantanea = { policy: Policy; error?: undefined } | { policy?: undefined; error: unknown };
+
+/**
+ * conHuella añade al resultado la huella de la política y, con una huella esperada, la
+ * compara. La huella sale de la JCS que guardó el lector (ADR-036, aceptación 4), de la
+ * MISMA instantánea con la que se verificó.
+ */
+async function conHuella(r: Result, v: Instantanea, options: VerifyOptions): Promise<Result> {
+  // Política inválida: no tiene huella, y el resultado ya lo dice.
+  const huella = v.policy === undefined ? null : await huellaDe(v.policy);
   const out: Result = { ...r, policyFingerprint: huella };
   if (options.expectedPolicyFingerprint === undefined) return out;
   let esperada: string;
@@ -346,16 +360,16 @@ interface ClavesDePolitica {
 }
 
 /**
- * parsePolicy valida la política con las reglas de PROTOCOL.md §3.2 —las mismas que
- * aplica parsePolicyText al texto, y el parser de Go— y la convierte a bytes. Un
- * recibo exige además signerKey (ADR-017).
+ * parsePolicy convierte a bytes la instantánea de la política, que ya validó
+ * instantaneaDePolitica con las reglas de PROTOCOL.md §3.2 —las mismas que aplica
+ * parsePolicyText al texto, y el parser de Go—. Un recibo exige además signerKey
+ * (ADR-017).
  *
  * Antes quorum era opcional y valía 0 por omisión, y witnesses también: una política
  * {origin, logKey, signerKey} daba "✔ Recibo válido" a un recibo que no respaldaba
  * ningún tercero (tercera auditoría, MEDIO #5). Olvidar un campo no es un modo.
  */
-function parsePolicy(p: Policy): ClavesDePolitica {
-  const v = validatePolicy(p);
+function parsePolicy(v: Policy): ClavesDePolitica {
   if (v.signerKey === undefined) {
     throw new Error("falta signerKey: la clave del firmante de bloques tiene que venir en la política (ADR-017)");
   }
@@ -392,7 +406,7 @@ function claveMLDSA(hex: string): Uint8Array {
   return raw;
 }
 
-async function verificar(receipt: string, policy: Policy): Promise<Result> {
+async function verificar(receipt: string, v: Instantanea): Promise<Result> {
   const reasons: string[] = [];
   const fail = (why: string): Result => ({
     valid: false,
@@ -427,7 +441,8 @@ async function verificar(receipt: string, policy: Policy): Promise<Result> {
   // la que se espera que venga rota.
   let claves: ClavesDePolitica;
   try {
-    claves = parsePolicy(policy);
+    if (v.policy === undefined) throw v.error;
+    claves = parsePolicy(v.policy);
   } catch (e) {
     return fail(`la política no se pudo leer: ${mensaje(e)}`);
   }
@@ -436,9 +451,9 @@ async function verificar(receipt: string, policy: Policy): Promise<Result> {
   const ignored: string[] = [];
 
   // 1. El origin del checkpoint tiene que ser el de la política.
-  if (p.checkpoint.origin !== policy.origin) {
+  if (p.checkpoint.origin !== claves.origin) {
     reasons.push(
-      `el recibo es del log ${JSON.stringify(p.checkpoint.origin)} y la política espera ${JSON.stringify(policy.origin)}`,
+      `el recibo es del log ${JSON.stringify(p.checkpoint.origin)} y la política espera ${JSON.stringify(claves.origin)}`,
     );
   }
 
@@ -490,7 +505,7 @@ async function verificar(receipt: string, policy: Policy): Promise<Result> {
 
   // 4. Firmas de la nota del checkpoint.
   const logKey = claves.logKey;
-  const logId = await keyId(sha256, policy.origin, ALG_ED25519, logKey);
+  const logId = await keyId(sha256, claves.origin, ALG_ED25519, logKey);
   let logSigned = false;
 
   // Indexado por (nombre, key ID), que es lo que identifica una clave en
@@ -512,12 +527,12 @@ async function verificar(receipt: string, policy: Policy): Promise<Result> {
   // decisión 5, opción B): toda línea con el nombre del origin y el key ID de esa clave
   // es de esa clave, y tiene que medir 2420 bytes o el recibo no vale; tiene que haber
   // al menos una. La firma NO se verifica: WebCrypto no tiene ML-DSA-44.
-  const mldsaId = claves.logMLDSAKey === null ? null : await mldsaKeyId(policy.origin, claves.logMLDSAKey);
+  const mldsaId = claves.logMLDSAKey === null ? null : await mldsaKeyId(claves.origin, claves.logMLDSAKey);
   let lineasMLDSA = 0;
 
   let earliest: bigint | null = null;
   for (const sig of p.note.sigs) {
-    if (sig.name === policy.origin && sig.keyId === logId) {
+    if (sig.name === claves.origin && sig.keyId === logId) {
       // Una firma de una clave CONOCIDA que no verifica invalida la nota
       // entera. No es lo mismo que una firma desconocida.
       if (!(await verifyEd25519(logKey, sig.signature, p.note.textBytes))) {
@@ -527,7 +542,7 @@ async function verificar(receipt: string, policy: Policy): Promise<Result> {
       logSigned = true;
       continue;
     }
-    if (mldsaId !== null && sig.name === policy.origin && sig.keyId === mldsaId) {
+    if (mldsaId !== null && sig.name === claves.origin && sig.keyId === mldsaId) {
       if (sig.signature.length !== MLDSA44_SIGNATURE_SIZE) {
         reasons.push(
           `la firma post-cuántica del log (ML-DSA-44) de la clave que fija la política mide ${sig.signature.length} bytes y una ML-DSA-44 mide ${MLDSA44_SIGNATURE_SIZE}`,
@@ -539,7 +554,7 @@ async function verificar(receipt: string, policy: Policy): Promise<Result> {
       continue;
     }
     const w = witnesses.get(idDe(sig.name, sig.keyId));
-    if (!w && sig.name === policy.origin && sig.signature.length === MLDSA44_SIGNATURE_SIZE) {
+    if (!w && sig.name === claves.origin && sig.signature.length === MLDSA44_SIGNATURE_SIZE) {
       firmasAdicionalesDelLog++;
       continue;
     }

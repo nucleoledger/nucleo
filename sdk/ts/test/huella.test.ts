@@ -241,3 +241,39 @@ describe("la política leída es inmutable (variante A)", () => {
 async function huellaDeTexto(p: Policy): Promise<string | null> {
   return (await verifyReceipt(bueno.receipt, p)).policyFingerprint;
 }
+
+describe("verifyReceipt verifica y da la huella de una sola instantánea (variante B)", () => {
+  // Una configuración compartida que se recarga en un servidor mientras una verificación
+  // espera: la reproducción del hallazgo, con B = A con otro testigo y quorum 1.
+  function cambiaABEnCurso(compartida: { witnesses: Record<string, string>; quorum: number }): void {
+    compartida.witnesses = { "otro.example": CLAVE_OTRO };
+    compartida.quorum = 1;
+  }
+
+  it("B de verdad no verifica el recibo: lo cosignó w1, que no está en B", async () => {
+    const b: Policy = { ...politica(bueno), witnesses: { "otro.example": CLAVE_OTRO }, quorum: 1 };
+    const r = await verifyReceipt(bueno.receipt, b);
+    expect(r.valid).toBe(false);
+    expect(r.policyFingerprint).toBe(HUELLA_B);
+  });
+
+  it("cambiar el objeto mientras espera no hace pasar el recibo con la huella de B", async () => {
+    const compartida = { ...politica(bueno) };
+    const prom = verifyReceipt(bueno.receipt, compartida, { expectedPolicyFingerprint: HUELLA_B });
+    cambiaABEnCurso(compartida);
+    const r = await prom;
+    expect(r.policyFingerprint).toBe(HUELLA_BUENA);
+    expect(r.valid).toBe(false);
+    expect(r.reasons[0]).toBe(POLICY_FINGERPRINT_MISMATCH);
+  });
+
+  it("sin huella esperada, vale con los testigos de A y da la huella de A", async () => {
+    const compartida = { ...politica(bueno) };
+    const prom = verifyReceipt(bueno.receipt, compartida);
+    cambiaABEnCurso(compartida);
+    const r = await prom;
+    expect(r.valid, r.reasons.join(" | ")).toBe(true);
+    expect(r.cosigners).toEqual(["witness.example/w1"]);
+    expect(r.policyFingerprint).toBe(HUELLA_BUENA);
+  });
+});
