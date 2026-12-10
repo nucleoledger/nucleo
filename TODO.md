@@ -528,6 +528,23 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
         cifras se parte entre líneas; «NO coincide» con las dos huellas alineadas y el primer
         grupo distinto resaltado y dicho con palabras; y una sola línea en lugar de la tabla y
         los relojes—
+  - [x] Sprint 48: una sola política por verificación (enmienda de ADR-036 del 2026-12-09,
+        G71), el mínimo de PHP honesto y la tabla a 390 px. Cierra la pista de la revisión
+        incompleta del 2026-12-07 (`docs/revision-externa-modelo-2026-12-07.md`)
+    - [x] TS: `parsePolicyText`/`validatePolicy` devuelven la `Policy` congelada en
+          profundidad; interfaz `readonly` (variante A)
+    - [x] TS: `verifyReceipt` verifica y da la huella de una sola instantánea, tomada antes
+          del primer `await` (variante B)
+    - [x] PHP: propiedades de `Policy` `readonly`, una sola conversión en `Verifier::verify`;
+          mínimo PHP 8.1 (README, NOTICE, `ci-php-listo.php`), que el código ya exigía desde
+          v0.2.0-alpha por `array_is_list`
+    - [x] CI: job `sdk-php-minima`, la suite de PHP en 8.1
+    - [x] Go: comprobado sin cambio; test de que la huella y `ProofPolicy` salen del mismo `File`
+    - [x] G71, enmienda de ADR-036, CHANGELOG y registro de la revisión del 2026-12-07
+    - [x] La página: la tabla del recibo no parte palabras ni fechas a 390 px
+    - [ ] Candidatas, sin cambiar: las demás clases del SDK de PHP con propiedades públicas
+          mutables (`Checkpoint`, `Cosignature`, `Note`, `Proof`, `Receipt`, `Result`,
+          `SealError`, `SealResult`, `VerifyError`)
 - [ ] **El Sealer PHP rechaza rutas relativas del binario**
 
 ## Después del release de v0.4.0-alpha
