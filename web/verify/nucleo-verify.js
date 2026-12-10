@@ -1087,7 +1087,7 @@ time ${timestamp.toString()}
     } catch (e) {
       return invalido([`expectedPolicyFingerprint no es una huella: ${mensaje(e)}`], huella);
     }
-    if (huella === esperada) return out;
+    if (huella === null || huella === esperada) return out;
     return invalido([POLICY_FINGERPRINT_MISMATCH, ...r.valid ? [] : r.reasons], huella);
   }
   function mensaje(e) {

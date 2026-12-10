@@ -277,3 +277,25 @@ describe("verifyReceipt verifica y da la huella de una sola instantánea (varian
     expect(r.policyFingerprint).toBe(HUELLA_BUENA);
   });
 });
+
+describe("sin huella no hay «no coincide» (H7 de la revisión B del 2026-12-09)", () => {
+  // Una política inválida no tiene huella: no se comparó nada, y puede ser la del contrato
+  // con un miembro de una versión futura del protocolo. El recibo no vale por la política.
+  const invalida: Policy = { ...politica(bueno), quorum: 0 };
+
+  it("con una huella esperada bien formada, el motivo es la política, no policy_fingerprint_mismatch", async () => {
+    for (const esperada of [HUELLA_BUENA, "0".repeat(64)]) {
+      const r = await verifyReceipt(bueno.receipt, invalida, { expectedPolicyFingerprint: esperada });
+      expect(r.valid).toBe(false);
+      expect(r.policyFingerprint).toBeNull();
+      expect(r.reasons).not.toContain(POLICY_FINGERPRINT_MISMATCH);
+      expect(r.reasons[0]).toContain("la política no se pudo leer");
+    }
+  });
+
+  it("una huella esperada mal formada sigue siendo error de uso, aunque la política sea inválida", async () => {
+    const r = await verifyReceipt(bueno.receipt, invalida, { expectedPolicyFingerprint: "1234" });
+    expect(r.valid).toBe(false);
+    expect(r.reasons[0]).toContain("no es una huella");
+  });
+});

@@ -338,7 +338,10 @@ async function conHuella(r: Result, v: Instantanea, options: VerifyOptions): Pro
   } catch (e) {
     return invalido([`expectedPolicyFingerprint no es una huella: ${mensaje(e)}`], huella);
   }
-  if (huella === esperada) return out;
+  // Sin huella no hay «no coincide»: con una política inválida no se comparó nada —puede
+  // ser la del contrato con un miembro de una versión futura del protocolo—, y el recibo ya
+  // no vale por la política, con su motivo.
+  if (huella === null || huella === esperada) return out;
   return invalido([POLICY_FINGERPRINT_MISMATCH, ...(r.valid ? [] : r.reasons)], huella);
 }
 

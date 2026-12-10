@@ -76,7 +76,9 @@ final class Verifier
             $fuera->reasons = ['expectedPolicyFingerprint no es una huella: ' . $e->getMessage()];
             return $fuera;
         }
-        if ($huella === $esperada) {
+        // Sin huella no hay «no coincide»: con una política inválida no se comparó nada, y
+        // el recibo ya no vale por la política, con su motivo.
+        if ($huella === null || $huella === $esperada) {
             return $r;
         }
         $fuera->reasons = array_merge([Policy::FINGERPRINT_MISMATCH], $r->valid ? [] : $r->reasons);

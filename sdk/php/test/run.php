@@ -404,6 +404,17 @@ foreach (['1234', substr($huellaBuena, 0, 16), '0x' . substr($huellaBuena, 2), s
 }
 $r = Verifier::verify($vb['receipt'], array_merge($pb, ['quorum' => 0]));
 comprueba('verify: política inválida, policyFingerprint null', !$r->valid && $r->policyFingerprint === null);
+// Sin huella no hay «no coincide» (H7 de la revisión B del 2026-12-09).
+foreach ([$huellaBuena, str_repeat('0', 64)] as $esperada) {
+    $r = Verifier::verify($vb['receipt'], array_merge($pb, ['quorum' => 0]), ['expectedPolicyFingerprint' => $esperada]);
+    comprueba('verify: política inválida con huella esperada, sin policy_fingerprint_mismatch',
+        !$r->valid && $r->policyFingerprint === null && !in_array(Policy::FINGERPRINT_MISMATCH, $r->reasons, true)
+            && str_contains($r->reasons[0] ?? '', 'la política no se pudo leer'),
+        json_encode($r->reasons));
+}
+$r = Verifier::verify($vb['receipt'], array_merge($pb, ['quorum' => 0]), ['expectedPolicyFingerprint' => '1234']);
+comprueba('verify: política inválida y huella mal formada, error de uso',
+    !$r->valid && str_contains($r->reasons[0] ?? '', 'no es una huella'), json_encode($r->reasons));
 
 // Una sola política por verificación (enmienda de ADR-036 del 2026-12-09). Las propiedades
 // de Policy son readonly: escribir cualquiera, o añadir un testigo a la lista, lanza \Error
