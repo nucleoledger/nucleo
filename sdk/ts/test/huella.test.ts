@@ -178,3 +178,66 @@ describe("verifyReceipt y la huella esperada (ADR-036, aceptación 2)", () => {
     expect(r.policyFingerprint).toBeNull();
   });
 });
+
+// Una sola política por verificación (enmienda de ADR-036 del 2026-12-09). La huella que se
+// informa es la de la política con la que se verificó: ni la de un objeto que alguien cambió
+// después de leerlo (variante A) ni la de uno que cambió mientras verifyReceipt esperaba
+// (variante B). Las huellas de B y C, como la de A, calculadas FUERA del código: la receta de
+// ADR-036 con python3 (json.dumps ordenado y compacto, que es la JCS de un documento ASCII) y
+// hashlib.
+const HUELLA_B = "157629073fa27f7b2a3441fbed5eff94b399a8ebddc31644d9bd0c86630d40e4";
+const HUELLA_C = "4a820ac4ba89fc3e52598f9d2bd34ab1f807ebbd58e4f81b6f89b431195ae27a";
+const CLAVE_OTRO = "11".repeat(32);
+
+describe("la política leída es inmutable (variante A)", () => {
+  const conRetiradas = huellas.cases.find((c) => c.valid && c.text.includes("retiredErasureKeys"))!;
+
+  for (const [quien, api] of [
+    ["biblioteca", { parsePolicyText }],
+    ["bundle", loadBundle() as unknown as { parsePolicyText: (t: string) => Policy }],
+  ] as const) {
+    it(`${quien}: parsePolicyText congela el objeto, witnesses y retiredErasureKeys`, () => {
+      const pol = api.parsePolicyText(conRetiradas.text);
+      expect(Object.isFrozen(pol)).toBe(true);
+      expect(Object.isFrozen(pol.witnesses)).toBe(true);
+      expect(Object.isFrozen(pol.retiredErasureKeys)).toBe(true);
+    });
+  }
+
+  it("asignar lanza TypeError y no cambia ni la política, ni la huella, ni el veredicto", async () => {
+    const pol = parsePolicyText(JSON.stringify(politica(bueno)));
+    const antes = await verifyReceipt(bueno.receipt, pol, { expectedPolicyFingerprint: HUELLA_BUENA });
+    expect(antes.valid, antes.reasons.join(" | ")).toBe(true);
+    const mutable = pol as unknown as { quorum: number; witnesses: Record<string, string>; origin: string };
+    expect(() => {
+      mutable.quorum = 0;
+    }).toThrow(TypeError);
+    expect(() => {
+      mutable.witnesses = {};
+    }).toThrow(TypeError);
+    expect(() => {
+      mutable.witnesses["otro.example"] = CLAVE_OTRO;
+    }).toThrow(TypeError);
+    expect(() => {
+      delete mutable.witnesses["witness.example/w1"];
+    }).toThrow(TypeError);
+    expect(pol.quorum).toBe(1);
+    expect(Object.keys(pol.witnesses)).toEqual(["witness.example/w1"]);
+    expect(await huellaDeTexto(pol)).toBe(HUELLA_BUENA);
+    const despues = await verifyReceipt(bueno.receipt, pol, { expectedPolicyFingerprint: HUELLA_BUENA });
+    expect(despues).toEqual(antes);
+  });
+
+  it("una copia modificada y válida tiene SU huella: congelar no impide hacer políticas nuevas", async () => {
+    const pol = parsePolicyText(JSON.stringify(politica(bueno)));
+    const otra: Policy = { ...pol, witnesses: { ...pol.witnesses, "otro.example": CLAVE_OTRO }, quorum: 2 };
+    const r = await verifyReceipt(bueno.receipt, otra);
+    expect(r.policyFingerprint).toBe(HUELLA_C);
+    expect(await huellaDeTexto(pol)).toBe(HUELLA_BUENA);
+  });
+});
+
+/** huellaDeTexto: la huella que informa verifyReceipt para esta política, sin huella esperada. */
+async function huellaDeTexto(p: Policy): Promise<string | null> {
+  return (await verifyReceipt(bueno.receipt, p)).policyFingerprint;
+}

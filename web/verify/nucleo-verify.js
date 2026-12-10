@@ -608,6 +608,9 @@ time ${timestamp.toString()}
     p.espacios();
     if (p.i !== p.s.length) throw errLector("detr\xE1s", [], `hay contenido despu\xE9s del objeto (posici\xF3n ${p.i})`);
     const out = construir(obj);
+    Object.freeze(out.witnesses);
+    if (out.retiredErasureKeys !== void 0) Object.freeze(out.retiredErasureKeys);
+    Object.freeze(out);
     JCS_DE_POLITICA.set(out, jcsDelArbol(obj));
     return out;
   }

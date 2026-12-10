@@ -11,25 +11,33 @@ import { toHex, utf8 } from "./bytes.js";
 import { sha256 } from "./crypto.js";
 import { compareUTF16, escapar } from "./jcs.js";
 
-/** Policy es lo que quien verifica debe conocer de antemano. */
+/**
+ * Policy es lo que quien verifica debe conocer de antemano.
+ *
+ * Sus propiedades son readonly, y la que devuelven parsePolicyText y validatePolicy está
+ * además congelada (Object.freeze, también witnesses y retiredErasureKeys): la huella que se
+ * informa es la de la política con la que se verificó (enmienda de ADR-036 del 2026-12-09), y
+ * un objeto que se puede cambiar después de leerlo deja de ser esa política. Para otra
+ * política, se hace otra: {...p, quorum: 2} es un objeto nuevo, con su propia huella.
+ */
 export interface Policy {
   /** origin es el identificador del log esperado. */
-  origin: string;
+  readonly origin: string;
   /** logKey en hexadecimal (minúsculas): la pública Ed25519 del log. */
-  logKey: string;
+  readonly logKey: string;
   /**
    * signerKey en hexadecimal (minúsculas): la pública Ed25519 del tenant que FIRMA
    * LOS BLOQUES. Opcional en el formato; obligatoria para verificar un recibo
    * (ADR-017): sin ella, "firmado por el emisor" sería lo que el recibo dice de sí
    * mismo.
    */
-  signerKey?: string;
+  readonly signerKey?: string;
   /**
    * erasureKey en hexadecimal (minúsculas): la pública Ed25519 que autoriza las
    * supresiones (ADR-032). Opcional, y distinta de todas las demás claves del
    * documento. Este verificador la lee y no la usa: un recibo no depende de ella.
    */
-  erasureKey?: string;
+  readonly erasureKey?: string;
   /**
    * retiredErasureKeys mapea cada clave de supresión retirada (hexadecimal en
    * minúsculas) a su corte: el índice del último evento de supresión que todavía
@@ -37,7 +45,7 @@ export interface Policy {
    * Este verificador la lee con la gramática de Go y no la usa: no implementa
    * supresión, y un recibo no depende de ella.
    */
-  retiredErasureKeys?: Record<string, number>;
+  readonly retiredErasureKeys?: { readonly [clave: string]: number };
   /**
    * logMLDSAKey es la clave pública ML-DSA-44 del log, 2624 caracteres hexadecimales
    * en minúsculas (ADR-034, PROTOCOL 0.8-draft §3.2). Con ella, todo recibo tiene que
@@ -45,11 +53,11 @@ export interface Policy {
    * verificador NO verifica la firma (no implementa ML-DSA-44) y lo dice: logMLDSA es
    * "present-unverified", nunca "verified".
    */
-  logMLDSAKey?: string;
+  readonly logMLDSAKey?: string;
   /** witnesses mapea nombre de testigo → clave pública en hexadecimal (minúsculas). */
-  witnesses: Record<string, string>;
+  readonly witnesses: { readonly [nombre: string]: string };
   /** quorum es el mínimo de testigos distintos cuya cosignature tiene que verificar. */
-  quorum: number;
+  readonly quorum: number;
 }
 
 /** MAX_POLICY_BYTES es el tamaño máximo de un documento de política. */
@@ -171,6 +179,12 @@ export function parsePolicyText(text: string): Policy {
   p.espacios();
   if (p.i !== p.s.length) throw errLector("detrás", [], `hay contenido después del objeto (posición ${p.i})`);
   const out = construir(obj);
+  // Congelada ANTES de guardar su JCS: una Policy que está en JCS_DE_POLITICA no puede
+  // cambiar, así que su huella y lo que verifica son siempre la misma política (enmienda de
+  // ADR-036 del 2026-12-09). En profundidad: los dos mapas también.
+  Object.freeze(out.witnesses);
+  if (out.retiredErasureKeys !== undefined) Object.freeze(out.retiredErasureKeys);
+  Object.freeze(out);
   // La JCS del árbol que acaba de validar el lector, guardada al leer: de ahí, y solo de
   // ahí, sale la huella (ADR-036, aceptación 4). Solo de un documento ya válido.
   JCS_DE_POLITICA.set(out, jcsDelArbol(obj));
@@ -381,6 +395,9 @@ function corte(s: string): number | null {
   return c <= MAX_CUTOFF ? c : null;
 }
 
+/** PolicyEnObras es la Policy mientras construir la rellena campo a campo. */
+type PolicyEnObras = { -readonly [K in keyof Policy]: Policy[K] };
+
 function construir(obj: Array<{ nombre: string; valor: Valor }>): Policy {
   const tiene = new Set<string>();
   let origin = "";
@@ -492,7 +509,7 @@ function construir(obj: Array<{ nombre: string; valor: Valor }>): Policy {
   if (!/^(0|[1-9][0-9]*)$/.test(quorum)) throw rechazo("quorum", `quorum ${quorum} no es un entero sin fracción ni exponente`);
   const q = quorum.length > 9 ? Infinity : Number(quorum);
   if (q < 1 || q > nTestigos) throw rechazo("quorum", `quorum ${quorum} con ${nTestigos} testigos`);
-  const out: Policy = { origin, logKey, witnesses, quorum: q };
+  const out: PolicyEnObras = { origin, logKey, witnesses, quorum: q };
   // Comprobación de que el mapa devuelto tiene EXACTAMENTE los testigos leídos: si
   // alguna clave se hubiera perdido por el camino, la política que se verifica no
   // sería la que se escribió.
