@@ -70,19 +70,26 @@ func cmdVerifyReceipt(e *env, args []string) error {
 	}
 	distinta := esperada.set && huellaEsperada != huella
 	pol := f.ProofPolicy()
-	if err := pol.RequireSignerKey(); err != nil {
+	// El «no coincide» manda (H8 de la revisión B del 2026-12-09): con una huella distinta,
+	// el recibo no vale y se dice con código 2, aunque a la política le falte también la
+	// signerKey —como en TS y PHP—. Sin signerKey y sin esa diferencia, el error de uso de
+	// siempre.
+	sinFirmante := pol.RequireSignerKey() != nil
+	if sinFirmante && !distinta {
 		return usageErr("la política %q no trae signerKey, la clave del emisor: sin ella el recibo podría ser\n"+
 			"  de cualquiera (ADR-017). Pídesela al emisor: `nucleo sync` la imprime en su política", politica.v)
 	}
-	data, err := readLimited(*recibo, maxReceiptSize, "el recibo")
-	if err != nil {
-		return err
-	}
-
-	r, err := receipt.Parse(data, pol)
+	var r *receipt.Receipt
 	var res proof.Result
-	if err == nil {
-		res, err = r.Verify(pol)
+	if !sinFirmante {
+		data, errLeer := readLimited(*recibo, maxReceiptSize, "el recibo")
+		if errLeer != nil {
+			return errLeer
+		}
+		r, err = receipt.Parse(data, pol)
+		if err == nil {
+			res, err = r.Verify(pol)
+		}
 	}
 	if err != nil || distinta {
 		// Con una huella esperada que no coincide, el recibo no vale aunque sus firmas
@@ -93,6 +100,9 @@ func cmdVerifyReceipt(e *env, args []string) error {
 		if distinta {
 			reasons = append(reasons, motivoHuellaDistinta)
 			detalles = append(detalles, "la huella de la política es "+huella+" y la esperada es "+huellaEsperada)
+			if sinFirmante {
+				detalles = append(detalles, "la política tampoco trae signerKey, así que el recibo no se verificó (ADR-017)")
+			}
 		}
 		var motivo string
 		if err != nil {
@@ -125,6 +135,9 @@ func cmdVerifyReceipt(e *env, args []string) error {
 				e.printf("  Pide al emisor la política que corresponde al anexo firmado; no uses esta.\n")
 				if err != nil {
 					e.printf("  Además, con esta política: %s\n", motivo)
+				}
+				if sinFirmante {
+					e.printf("  Además, esta política no trae signerKey, la clave del emisor: el recibo no se verificó (ADR-017).\n")
 				}
 			} else {
 				e.printf("✘ el recibo NO vale: %s\n", motivo)

@@ -193,6 +193,39 @@ func TestVerifyReceiptExpectFingerprint(t *testing.T) {
 	}
 }
 
+// TestVerifyReceiptHuellaDistintaSinSignerKey (H8 de la revisión B del 2026-12-09): el «no
+// coincide» manda. Con una política sin signerKey y una huella esperada distinta, código 2 con
+// policy_fingerprint_mismatch y la huella —como TS y PHP—, no el error de uso de la signerKey;
+// con la huella igual, o sin esperada, el error de uso de siempre (código 1).
+func TestVerifyReceiptHuellaDistintaSinSignerKey(t *testing.T) {
+	c := newCLI(t)
+	var bueno vectorDeRecibo
+	for _, v := range vectoresDeRecibo(t) {
+		if v.Name == "valido-1-cosignature" {
+			bueno = v
+		}
+	}
+	if bueno.Name == "" {
+		t.Fatal("falta el vector valido-1-cosignature")
+	}
+	bueno.Policy.SignerKey = ""
+	bueno.Name += "-sin-signerkey"
+	rec, pol := ficherosDeVector(t, c.dir, bueno, false)
+	h := huellaPorCLI(t, c, pol)
+	otra := strings.Repeat("0", 64)
+
+	r := verifyReceiptJSON(t, c, exitVerify, "--receipt", rec, "--policy-file", pol, "--expect-fingerprint", otra)
+	if r.Valid || r.OK || len(r.Reasons) != 1 || r.Reasons[0] != motivoHuellaDistinta || r.Huella == nil || *r.Huella != h {
+		t.Fatalf("huella distinta sin signerKey: %+v", r)
+	}
+	texto, _ := c.runWant(t, exitVerify, "verify-receipt", "--receipt", rec, "--policy-file", pol, "--expect-fingerprint", otra)
+	if !strings.Contains(texto, "no es la de tu contrato") || !strings.Contains(texto, "signerKey") {
+		t.Errorf("el texto tiene que decir la huella distinta y que falta signerKey:\n%s", texto)
+	}
+	c.runWant(t, exitUsage, "verify-receipt", "--receipt", rec, "--policy-file", pol, "--expect-fingerprint", h)
+	c.runWant(t, exitUsage, "verify-receipt", "--receipt", rec, "--policy-file", pol)
+}
+
 // TestSyncImprimeLaHuella (ADR-036, decisión 4): sync da la huella de la política que
 // propone; con un fichero que no trae logMLDSAKey, la propuesta es otra política y da
 // también la del fichero, diciendo por qué; con el fichero completo, una sola.
