@@ -255,3 +255,45 @@ func TestClaveRetiradaNoPuedeSerLaDelFirmante(t *testing.T) {
 		})
 	}
 }
+
+// TestSyncNoProponeUnaPoliticaInvalida (sospecha 1 de la revisión B del 2026-12-09): si el
+// fichero no trae signerKey y su erasureKey —o una clave retirada— es la clave que firma los
+// bloques, la propuesta de sync (el fichero más esa signerKey) no sería válida y no tendría
+// huella. No llega a construirse: la apertura del ledger, por la que pasa sync, lo rechaza
+// antes con un error de uso, y no se imprime ninguna política.
+func TestSyncNoProponeUnaPoliticaInvalida(t *testing.T) {
+	c := newCLI(t)
+	c.initLedger()
+	c.sealFile(`{"x":1}`)
+	url, name, key := startTestWitness(t, c.logPubKey(t))
+	js := c.mustRun("--json", "sync", "--witness", url, "--witness-name", name, "--witness-key", key)
+	var v struct {
+		Policy map[string]any `json:"policy"`
+	}
+	if err := json.Unmarshal([]byte(js), &v); err != nil {
+		t.Fatal(err)
+	}
+	firmante := v.Policy["signerKey"].(string)
+	delete(v.Policy, "signerKey")
+	for nombre, pon := range map[string]func(map[string]any){
+		"erasureKey":         func(p map[string]any) { p["erasureKey"] = firmante },
+		"retiredErasureKeys": func(p map[string]any) { p["retiredErasureKeys"] = map[string]int{firmante: 3} },
+	} {
+		t.Run(nombre, func(t *testing.T) {
+			p := map[string]any{}
+			for k, x := range v.Policy {
+				p[k] = x
+			}
+			pon(p)
+			raw, _ := json.Marshal(p)
+			path := filepath.Join(c.dir, "politica-"+nombre+".json")
+			if err := os.WriteFile(path, raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			out, errOut := c.runWant(t, exitUsage, "sync", "--witness", url, "--policy-file", path)
+			if strings.Contains(out, "huella") || strings.Contains(out, `"origin"`) || !strings.Contains(errOut, "no está en el servidor") {
+				t.Errorf("sync con %s = la clave del firmante:\nstdout:\n%s\nstderr:\n%s", nombre, out, errOut)
+			}
+		})
+	}
+}
