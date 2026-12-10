@@ -453,6 +453,36 @@ jobs:
           npm run bundle
           node scripts/diferencial.mjs "$RUNNER_TEMP/catalogo.json"
 
+  # La suite del SDK de PHP en la versión MÍNIMA que promete el README: 8.1. El SDK decía
+  # 8.0+ y no funcionaba en 8.0 desde v0.2.0-alpha —array_is_list (Contract, que usa
+  # Sealer) es de 8.1— porque el CI solo probaba 8.3 (Sprint 48). Un job aparte y no una
+  # matriz del diferencial: la matriz le cambiaría el nombre a ese job, y un check
+  # requerido con el nombre viejo se quedaría esperando para siempre. Sin NUCLEO_BIN: el
+  # sellado de punta a punta ya lo prueba el diferencial en 8.3; aquí, lo que el SDK
+  # ejecuta sin el binario, contra los mismos vectores.
+  sdk-php-minima:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.1'
+          extensions: sodium
+          coverage: none
+      - name: PHP 8.1 listo
+        run: |
+          php -v
+          php -v | head -n 1 | grep -q '^PHP 8\.1\.' || {
+            echo "setup-php no dejó PHP 8.1: este job existe para probar la mínima" >&2
+            exit 1
+          }
+          php scripts/ci-php-listo.php
+      - name: La suite del SDK de PHP contra los vectores compartidos, en 8.1
+        run: php sdk/php/test/run.php
+
   # Los vectores ML-DSA-44 y los recibos, contra una implementación INDEPENDIENTE
   # (ADR-034, decisión 7; la opción b del dev en el Sprint 29): OpenSSL 3.5.9, compilado
   # por scripts/instala-openssl.sh, que antes de compilar comprueba el sha256 del
