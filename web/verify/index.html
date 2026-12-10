@@ -196,19 +196,47 @@
   const recibo = $("recibo"), politica = $("politica"), salida = $("salida");
   const huellaEsperada = $("huella-esperada");
 
+  // generacion cuenta los cambios de las entradas (Sprint 49; H6 de las revisiones del
+  // 2026-12-09). Cualquier cambio —el recibo, la política, la huella esperada, el enlace— borra
+  // el veredicto en pantalla, que era de otras entradas; y una verificación que termina después
+  // de un cambio no se pinta.
+  let generacion = 0;
+  function entradasCambiadas() {
+    generacion++;
+    salida.innerHTML = "";
+  }
+
   // La huella esperada puede venir en el enlace: #huella=<hex>. La contraparte guarda ese
-  // enlace en sus marcadores una vez y la página la rellena sola, sin guardar nada.
+  // enlace en sus marcadores una vez y la página la rellena sola, sin guardar nada. Un enlace
+  // nuevo sin #huella= vacía el campo solo si lo había rellenado el enlace anterior: lo que
+  // tecleó la persona no se toca.
+  let huellaPorEnlace = false;
   function huellaDelEnlace() {
     const m = /(?:^#|&)huella=([^&]*)/.exec(location.hash);
-    if (!m) return;
+    if (!m) {
+      if (huellaPorEnlace) {
+        huellaEsperada.value = "";
+        huellaPorEnlace = false;
+      }
+      return;
+    }
     try {
       huellaEsperada.value = decodeURIComponent(m[1]);
     } catch {
       huellaEsperada.value = m[1];
     }
+    huellaPorEnlace = true;
   }
   huellaDelEnlace();
-  window.addEventListener("hashchange", huellaDelEnlace);
+  window.addEventListener("hashchange", () => {
+    huellaDelEnlace();
+    entradasCambiadas();
+  });
+  huellaEsperada.addEventListener("input", () => {
+    huellaPorEnlace = false;
+    entradasCambiadas();
+  });
+  for (const el of [recibo, politica]) el.addEventListener("input", entradasCambiadas);
 
   // Arrastrar y soltar sobre cualquiera de los dos campos.
   for (const el of [recibo, politica]) {
@@ -230,6 +258,7 @@
         return;
       }
       el.value = await f.text();
+      entradasCambiadas();
     });
   }
 
@@ -294,6 +323,7 @@
   }
 
   $("verificar").addEventListener("click", async () => {
+    const mia = ++generacion;
     salida.innerHTML = '<div class="tarjeta">Verificando…</div>';
     // La política se lee con el parser estricto del SDK (PROTOCOL.md §3.2), no con
     // JSON.parse: JSON.parse se queda con el último de dos miembros repetidos en
@@ -308,8 +338,11 @@
     }
     // La huella esperada, normalizada como dice PROTOCOL §3.4: mal escrita es un error de quien
     // la teclea, no un «NO coincide».
+    // Ausente solo si el campo está VACÍO (H5 de las revisiones del 2026-12-09): trim() quitaba
+    // U+2003, U+3000, VT, BOM, U+2028…, que §3.4 rechaza, y se verificaba como si no hubiera
+    // huella esperada. Un campo con solo espacios dice «tiene 0 cifras», que es la verdad.
     let esperada = "";
-    if (huellaEsperada.value.trim() !== "") {
+    if (huellaEsperada.value !== "") {
       try {
         esperada = NucleoVerify.normalizeFingerprint(huellaEsperada.value);
       } catch (e) {
@@ -319,20 +352,24 @@
     }
     try {
       const opciones = esperada ? { expectedPolicyFingerprint: esperada } : {};
-      render(await NucleoVerify.verifyReceipt(recibo.value, pol, opciones), esperada);
+      const r = await NucleoVerify.verifyReceipt(recibo.value, pol, opciones);
+      // Las entradas cambiaron mientras se verificaba: este veredicto es de otras.
+      if (mia !== generacion) return;
+      render(r, esperada);
     } catch (e) {
+      if (mia !== generacion) return;
       salida.innerHTML = `<div class="tarjeta"><p class="veredicto mal">✘ Error inesperado</p><p>${escapa(e.message)}</p></div>`;
     }
   });
 
   $("limpiar").addEventListener("click", () => {
-    recibo.value = ""; politica.value = ""; salida.innerHTML = "";
+    recibo.value = ""; politica.value = ""; entradasCambiadas();
   });
 
   $("ejemplo").addEventListener("click", () => {
     recibo.value = EJEMPLO.receipt;
     politica.value = JSON.stringify(EJEMPLO.policy, null, 2);
-    salida.innerHTML = "";
+    entradasCambiadas();
   });
 
   // Política de ejemplo con las claves del PoC, para que la página se pueda
