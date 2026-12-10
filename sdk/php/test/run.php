@@ -374,6 +374,20 @@ foreach ($norm['cases'] as $c) {
         comprueba('normaliza ' . $c['name'], !$c['valid'], $e->getMessage());
     }
 }
+// UTF-8 inválido no se normaliza (H4 de la revisión B del 2026-12-09): quitar los separadores
+// por bytes formaba un NBSP con los restos y lo quitaba también. Los vectores JSON no pueden
+// llevar bytes inválidos; van aquí.
+$h64 = str_repeat('ab', 32);
+foreach (["\xC2 \xA0", "\xE2\x80\xC2\xA0\xAF"] as $basura) {
+    foreach ([$basura . $h64, substr($h64, 0, 32) . $basura . substr($h64, 32)] as $mal) {
+        try {
+            Policy::normalizeFingerprint($mal);
+            comprueba('normaliza: UTF-8 inválido (' . bin2hex($basura) . ') es huella mal formada', false, 'la aceptó');
+        } catch (InvalidArgumentException $e) {
+            comprueba('normaliza: UTF-8 inválido (' . bin2hex($basura) . ') es huella mal formada', str_contains($e->getMessage(), 'huella mal formada'), $e->getMessage());
+        }
+    }
+}
 igual('groupFingerprint', '9c2dbd81 5a5c2a1a efbd5d22 db3f81c9 282e7d0d de32c90c 664ea4b2 c5a4463a',
     Policy::groupFingerprint('9c2dbd815a5c2a1aefbd5d22db3f81c9282e7d0dde32c90c664ea4b2c5a4463a'));
 
@@ -404,6 +418,22 @@ foreach (['1234', substr($huellaBuena, 0, 16), '0x' . substr($huellaBuena, 2), s
 }
 $r = Verifier::verify($vb['receipt'], array_merge($pb, ['quorum' => 0]));
 comprueba('verify: política inválida, policyFingerprint null', !$r->valid && $r->policyFingerprint === null);
+// fromArray admite cualquier nombre de testigo (N1 de la revisión B del 2026-12-09):
+// json_encode convertía ['0' => K] en una lista. La misma huella por fromArray que por fromText.
+$conCero = ['origin' => 'o.example/log', 'logKey' => str_repeat('11', 32), 'witnesses' => ['0' => str_repeat('22', 32)], 'quorum' => 1];
+$textoCero = '{"origin":"o.example/log","logKey":"' . str_repeat('11', 32) . '","witnesses":{"0":"' . str_repeat('22', 32) . '"},"quorum":1}';
+try {
+    igual('fromArray: testigo "0", la misma huella que fromText', Policy::fromText($textoCero)->getFingerprint(), Policy::fromArray($conCero)->getFingerprint());
+} catch (\Throwable $e) {
+    comprueba('fromArray: testigo "0", la misma huella que fromText', false, $e->getMessage());
+}
+$conRetiradaCero = $conCero + ['retiredErasureKeys' => [str_repeat('33', 32) => 7]];
+$textoRetirada = '{"origin":"o.example/log","logKey":"' . str_repeat('11', 32) . '","witnesses":{"0":"' . str_repeat('22', 32) . '"},"quorum":1,"retiredErasureKeys":{"' . str_repeat('33', 32) . '":7}}';
+try {
+    igual('fromArray: con retiredErasureKeys, la misma huella que fromText', Policy::fromText($textoRetirada)->getFingerprint(), Policy::fromArray($conRetiradaCero)->getFingerprint());
+} catch (\Throwable $e) {
+    comprueba('fromArray: con retiredErasureKeys, la misma huella que fromText', false, $e->getMessage());
+}
 // Sin huella no hay «no coincide» (H7 de la revisión B del 2026-12-09).
 foreach ([$huellaBuena, str_repeat('0', 64)] as $esperada) {
     $r = Verifier::verify($vb['receipt'], array_merge($pb, ['quorum' => 0]), ['expectedPolicyFingerprint' => $esperada]);

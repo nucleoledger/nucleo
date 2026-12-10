@@ -163,6 +163,12 @@ final class Policy
      */
     public static function normalizeFingerprint(string $s): string
     {
+        // UTF-8 válido ANTES de quitar nada (H4 de la revisión B del 2026-12-09): los
+        // separadores se quitan por bytes, y en "\xC2 \xA0" quitar el espacio juntaba los
+        // restos en un U+00A0 que luego también se quitaba. Lo que no es texto no se arregla.
+        if (!Utf8::valid($s)) {
+            throw new \InvalidArgumentException('huella mal formada: no es texto UTF-8 válido');
+        }
         $sin = str_replace(self::SEPARADORES, '', $s);
         $out = strtr($sin, 'ABCDEF', 'abcdef');
         if (preg_match('/\A[0-9a-f]*\z/', $out) !== 1) {
@@ -236,6 +242,15 @@ final class Policy
      */
     public static function fromArray(array $p): self
     {
+        // Los dos mapas, como objetos: json_encode escribe ['0' => K] —un testigo llamado
+        // "0"— como la lista [K], y el lector la rechazaba aunque fromText y TypeScript
+        // aceptan ese nombre (N1 de la revisión B del 2026-12-09). Solo si son arrays: otro
+        // tipo llega tal cual y el lector dice su error.
+        foreach (['witnesses', 'retiredErasureKeys'] as $mapa) {
+            if (isset($p[$mapa]) && is_array($p[$mapa])) {
+                $p[$mapa] = (object) $p[$mapa];
+            }
+        }
         $texto = json_encode($p, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($texto === false) {
             throw new VerifyError('la política no se puede serializar: ' . json_last_error_msg());
