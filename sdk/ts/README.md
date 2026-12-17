@@ -14,6 +14,22 @@ part of the platform. Nothing else is needed.
 npm install @nucleoledger/verify
 ```
 
+## Upgrading from 0.6.0-alpha.0 to 0.7.0-alpha.0
+
+**Receipts and policies are read exactly as before**: the same verdict on every receipt and
+every policy. One thing can affect existing code, and the rest is new:
+
+- **A policy can no longer be changed after reading it.** The `Policy` that `parsePolicyText`
+  and `validatePolicy` return is deep-frozen, and its properties are `readonly`: assigning to one
+  does not compile, and at run time it throws `TypeError` in strict-mode code (ES modules are).
+  To change a policy, make another: `{ ...p, quorum: 2 }`.
+- **`verifyReceipt` takes one snapshot of the policy** when it is called, before its first
+  `await`. Changing the object you passed while it is waiting no longer affects the result.
+- **New: the policy fingerprint** (ADR-036, PROTOCOL 0.10-draft §3.4): `policyFingerprint`,
+  `groupFingerprint`, `normalizeFingerprint`, `policyCanonical`, the `policyFingerprint` field
+  of the result and the `expectedPolicyFingerprint` option. See
+  [the policy fingerprint](#the-policy-fingerprint).
+
 ## Upgrading from 0.5.0-alpha.0 to 0.6.0-alpha.0
 
 **Receipts and policies are read exactly as before**: the same verdict on every receipt and
@@ -232,12 +248,15 @@ interface Result {
   logAdditionalSignatures: number;  // the log's own ML-DSA-44 signature (ADR-007), not verified here
   logMLDSA: "present-unverified" | "absent" | null;  // see below; null when the receipt is invalid
   logMLDSANote: string | null;     // why "present-unverified", to show next to it
+  policyFingerprint: string | null;  // of the policy used, valid receipt or not; null if the policy is invalid
   reasons: string[];        // in Spanish, meant to be shown to a person
   checkpoint: { origin: string; size: string; rootHash: string } | null;
 }
 ```
 
-## The policy fingerprint (unreleased; next minor version)
+## The policy fingerprint
+
+Since 0.7.0-alpha.0.
 
 The policy has to reach you through a channel the issuer cannot change afterwards. Comparing
 the whole document is not something anyone does; comparing its **fingerprint** is
@@ -260,7 +279,10 @@ r.reasons[0];          // "policy_fingerprint_mismatch" when it does not match
 
 `expectedPolicyFingerprint` accepts the value as copied from a PDF —spaces, tabs, line breaks
 and no-break spaces (U+00A0, U+202F) between digits, either case—; anything else makes the
-receipt invalid with a reason that says so (`verifyReceipt` still never throws).
+receipt invalid with a reason that says so (`verifyReceipt` still never throws). So does
+`f05812c5…77af51`, the SHA-256 of the label alone: it is what a calculation whose JCS step failed
+gives, never a policy's fingerprint. With an invalid policy there is no fingerprint
+(`policyFingerprint: null`) and no mismatch: `reasons` says what is wrong with the policy.
 `normalizeFingerprint` applies that rule on its own.
 
 ## The post-quantum signature: `logMLDSA`
