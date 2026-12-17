@@ -1,6 +1,6 @@
 # ADR-012-vrf-library
 
-**Estado:** PROPUESTA, pendiente de decisión del dev · **Fecha:** 2026-09-07 · **Fuentes:** ADR-003, PROTOCOL.md §5, `c2sp.org/vrf-r255`, RFC 9381
+**Estado:** RECHAZADA el 2026-12-16 por el dev (Sprint 50); ver «Decisión», al final. Propuesta el 2026-09-07 · **Fecha:** 2026-09-07 · **Fuentes:** ADR-003, PROTOCOL.md §5, `c2sp.org/vrf-r255`, RFC 9381
 
 ADR-003 dejó dos vías para los compromisos: HMAC-SHA-256 con clave del tenant
 para lo interno, y **VRF `vrf-r255` cuando se requiera verificabilidad por
@@ -127,3 +127,14 @@ Cuando llegue ese caso, el diseño debería ser:
 
 No se añade ninguna dependencia. `go.mod` queda intacto hasta que el dev apruebe
 esta propuesta o elija otra cosa.
+
+## Decisión (2026-12-16, Sprint 50): RECHAZADA
+
+Núcleo no adopta el VRF ni la biblioteca evaluada arriba. El motivo es el hallazgo de este mismo
+ADR, que GARANTIAS recoge como L15: **un VRF da verificabilidad, no privacidad**, y los datos que
+aquí se comprometen se adivinan en minutos con la prueba en la mano. El compromiso del ledger es y
+sigue siendo HMAC-SHA-256 con subclave por tenant (enmienda de ADR-003).
+
+La sección «Recomendación» («adoptarlo, pero no todavía») queda como registro de lo que se propuso,
+no como plan. Si algún día un auditor o una contraparte necesita comprobar un solo campo sin
+recibir la clave, hará falta un ADR nuevo; las medidas de arriba le sirven de punto de partida.

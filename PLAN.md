@@ -112,7 +112,6 @@ El backlog atómico está en `TODO.md`. En resumen:
 - El tutorial cronometrado con alguien de fuera del proyecto, sobre el ejemplo Node.
   La parte mecánica está medida (~15 s de clon a recibo verificado); falta la de
   comprensión, que es la mitad de CONCEPTO §18 que no se puede fabricar desde dentro.
-- Decidir ADR-012 (VRF), la única decisión abierta.
 
 **De producto**
 - **Producto-testigo.** Sin testigos que el emisor no controle, el tiempo demostrable

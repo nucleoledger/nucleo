@@ -72,7 +72,7 @@ lista de 70 casillas marcadas no es memoria del proyecto, es ruido.
       lo escribió. La parte mecánica ya está medida (de clon a recibo verificado,
       ~15 s en caliente, ~35 s en frío); falta la de comprensión, que es la que
       cierra CONCEPTO §18
-- [ ] Decidir sobre ADR-012 (VRF). ADR-014 y ADR-015 están aceptadas e implementadas
+- [x] Decidir sobre ADR-012 (VRF) — RECHAZADA por el dev el 2026-12-16. ADR-014 y ADR-015 están aceptadas e implementadas
       desde el Sprint 7b
 - [x] Decidir si `restore` debe poder fijar una passphrase nueva (re-envolviendo la clave
       de datos) — decidido que sí por el dev el 2026-09-28: ADR-029, Sprint 14

@@ -19,8 +19,8 @@
 >    cualquiera que lea el ledger puede probar candidatos: una cédula ecuatoriana sale en
 >    minutos. Así que **el compromiso del ledger es HMAC-SHA-256 con subclave por tenant**, sin
 >    excepción, y la prueba VRF nunca va en el ledger: si algún día se usa, será para revelación
->    selectiva fuera de él ([ADR-012](adr/ADR-012-vrf-library.md), propuesta pendiente de
->    decisión). Donde se lee «VRF» como compromiso del ledger (§5.2, §6.1, §9 cuestión 3, §15,
+>    selectiva fuera de él ([ADR-012](adr/ADR-012-vrf-library.md), rechazada el
+>    2026-12-16: haría falta un ADR nuevo). Donde se lee «VRF» como compromiso del ledger (§5.2, §6.1, §9 cuestión 3, §15,
 >    §16, §17) léase HMAC; la biblioteca VRF que lista §10 no se ha adoptado.
 >
 > Las dos marcas «*Enmendado*» dentro del texto señalan dónde aplica.
