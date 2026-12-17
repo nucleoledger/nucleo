@@ -230,28 +230,29 @@ beside it** — two runs of the same code on the same machine have differed by a
 and the script refuses to run on a tree with uncommitted changes, so the commit it
 cites is exactly the code it measured.
 
-<!-- generado por scripts/bench-readme.sh · 2026-09-25 · commit 6893b4a (árbol limpio) · AMD Ryzen 7 5700U with Radeon Graphics · go1.27.1 · n=5 -->
+<!-- generado por scripts/bench-readme.sh · 2026-12-17 · commit 048d468 (árbol limpio) · AMD Ryzen 7 5700U with Radeon Graphics · go1.27.2 · n=5 -->
 | what | figure (median, range) | how it was measured |
 |---|---|---|
-| block sealing (JCS + SHA-256 + Ed25519), in memory | **18,599** (17,449–19,723, n=5) blocks/s | `BenchmarkSeal`, 1 s per sample |
-| durable append (`synchronous=FULL`, one fsync each) | **528** (449–557, n=5) blocks/s | `BenchmarkAppendBlock`, 1 s per sample |
-| open, 10⁵ blocks, attestation **verified** (fast path) | **631 ms** (470 ms–720 ms, n=5) | `BenchmarkOpen`, policy supplied, 1 open per sample |
-| open, 10⁵ blocks, no policy (every signature recomputed) | **9.11 s** (8.86 s–9.72 s, n=5) | `BenchmarkOpenUnattested`, 1 open per sample |
-| `verify --full`, 10⁵ blocks | **9.72 s** (9.48 s–11.05 s, n=5) | `BenchmarkVerifyFull`, 1 run per sample |
-| Merkle root, 10⁵ leaves | **143 ms** (101 ms–191 ms, n=5) | `BenchmarkRoot`, 1 s per sample |
-| unlock the vault, `default` KDF profile (64 MiB) | **64 ms** (62 ms–67 ms, n=5) | `BenchmarkUnlockDefault`, 10 unlocks per sample |
-| unlock the vault, `constrained` KDF profile (19 MiB) | **33 ms** (31 ms–34 ms, n=5) | `BenchmarkUnlockConstrained`, 10 unlocks per sample |
+| block sealing (JCS + SHA-256 + Ed25519), in memory | **27,019** (26,957–27,395, n=5) blocks/s | `BenchmarkSeal`, 1 s per sample |
+| durable append (`synchronous=FULL`, one fsync each) | **520** (415–536, n=5) blocks/s | `BenchmarkAppendBlock`, 1 s per sample |
+| open, 10⁵ blocks, attestation **verified** (fast path) | **633 ms** (434 ms–1.34 s, n=5) | `BenchmarkOpen`, policy supplied, 1 open per sample |
+| open, 10⁵ blocks, no policy (every signature recomputed) | **8.66 s** (8.06 s–8.76 s, n=5) | `BenchmarkOpenUnattested`, 1 open per sample |
+| `verify --full`, 10⁵ blocks | **7.90 s** (7.71 s–8.73 s, n=5) | `BenchmarkVerifyFull`, 1 run per sample |
+| Merkle root, 10⁵ leaves | **167 ms** (107 ms–188 ms, n=5) | `BenchmarkRoot`, 1 s per sample |
+| unlock the vault, `default` KDF profile (64 MiB) | **56 ms** (54 ms–64 ms, n=5) | `BenchmarkUnlockDefault`, 10 unlocks per sample |
+| unlock the vault, `constrained` KDF profile (19 MiB) | **24 ms** (24 ms–25 ms, n=5) | `BenchmarkUnlockConstrained`, 10 unlocks per sample |
 | one receipt, 1 witness, 1-block log: legal notice, block and issuer signatures, the log's Ed25519 and ML-DSA-44 signatures | **4907 bytes** | emitted by the CLI and measured with `wc -c` (deterministic) |
 | inclusion proof section alone (`tlog-proof`), 10⁵-entry log | **1,124** (1,124–1,124, n=5) bytes | `BenchmarkReceipt`; the proof grows with log₂(n), the rest of the receipt does not |
 
-Measured 2026-09-25 on commit `6893b4a`, clean tree (AMD Ryzen 7 5700U with Radeon Graphics, go1.27.1). Each time is the median of 5 samples with the range beside it. Regenerate with `./scripts/bench-readme.sh`; it refuses to run on a dirty tree.
+Measured 2026-12-17 on commit `048d468`, clean tree (AMD Ryzen 7 5700U with Radeon Graphics, go1.27.2). Each time is the median of 5 samples with the range beside it. Regenerate with `./scripts/bench-readme.sh`; it refuses to run on a dirty tree.
 
-**About the sealing figure.** The previous table (2026-09-13, commit `7b367b1`) had
-in-memory sealing at 24,339 blocks/s, and the ranges do not overlap. Before pasting this
-one, `BenchmarkSeal` was run on both commits **interleaved** — old, new, old, new, three
-samples each, on the same machine minutes apart — and they came out the same, 38–41 µs
-per block for both. The difference is the laptop at the moment of the run, not the code:
-the "a third between two runs" warning above, happening.
+**About the sealing figure.** It moves with the laptop more than with the code: 24,339
+blocks/s in the table of 2026-09-13 (commit `7b367b1`), 18,599 in the one of 2026-09-25
+(`6893b4a`), 27,019 now, with ranges that do not overlap. When the second table came out lower,
+`BenchmarkSeal` was run on those first two commits **interleaved** — old, new, old, new, three
+samples each, on the same machine minutes apart — and they came out the same, 38–41 µs per
+block for both. That comparison was not repeated for this table, so do not read the rise as an
+improvement: it is the "a third between two runs" warning above, happening.
 
 **The receipt is about 5 KB, not "~1 KB".** An earlier version of this table reported
 1,124 bytes for a 10⁵-entry log and called it the receipt; that was the `tlog-proof`
