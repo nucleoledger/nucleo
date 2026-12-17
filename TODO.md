@@ -584,26 +584,19 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
       un tercero con incentivo (contador, certificadora, colegio de abogados).
       El software ya está (Sprint 15: varios logs, retirada, testigo mutuo y el kit
       del operador); lo que falta no es código: que alguien de fuera lo opere.
-- [ ] **Verificar recibos ajenos desde la CLI.** Decidido el 2026-10-18 (ADR-034, decisión 8):
-      entra en la 0.5 como `nucleo verify-receipt`, hecho en `main` en el Sprint 31 (C2), sin
-      publicar. Hasta el release, un recibo se verifica con `@nucleoledger/verify`, con el SDK
-      de PHP o con la página de `web/verify/`.
-- [ ] **ADR-033 (ACEPTADO el 2026-10-18; implementado en Go (Sprint C1, Sprint 30: G47–G49);
-      TS y PHP leen el miembro (Sprint D, Sprint 32: G55); la documentación de operación y
-      el ensayo, en el Sprint 33 (E1: G58); pendiente: publicar (E2)):
-      rotación de erasureKey.** `retiredErasureKeys` (clave → corte) en la política, para que
-      rotar no invalide las supresiones históricas (era el límite L21, reescrito en el C1), y
-      la regularización con la clave nueva.
-      Implementación: los sprints de la 0.5, arriba.
-- [ ] **ADR-034 (ACEPTADO el 2026-10-18; vectores listos (Sprint 29); implementado en Go
-      (Sprint C2, Sprint 31: G50–G53) y en TS, PHP y la página (Sprint D, Sprint 32: G55–G57);
-      README, operación y ensayo en el Sprint 33 (E1: G59); pendiente: publicar (E2)):
-      verificar ML-DSA-44.**
-      `logMLDSAKey` en la política; Go la verifica con `crypto/mldsa`; TS, PHP y la página
-      dicen `"present-unverified"` (opción B). El límite L23. Implementación: los sprints
-      de la 0.5, arriba.
-- [ ] Identidad de registro estable y eventos `issued`/`voided` en el perfil
-      genérico: las facturas se anulan y hoy `reconcile` no lo modela (pide ADR)
+- [x] **Verificar recibos ajenos desde la CLI** (ADR-034, decisión 8): `nucleo verify-receipt`,
+      hecho en el Sprint 31 (C2) y publicado en v0.5.0-alpha (2026-11-19).
+- [x] **ADR-033, rotación de erasureKey**: `retiredErasureKeys` (clave → corte) en la política,
+      para que rotar no invalide las supresiones históricas, y la regularización con la clave
+      nueva. Go en el Sprint 30 (G47–G49), TS y PHP leen el miembro desde el 32 (G55), operación
+      y ensayo en el 33 (G58). Publicado en v0.5.0-alpha.
+- [x] **ADR-034, verificar ML-DSA-44**: `logMLDSAKey` en la política. Go la verifica con
+      `crypto/mldsa` (Sprint 31: G50–G53); TS, PHP y la página dicen `"present-unverified"`
+      (opción B, Sprint 32: G55–G57). Publicado en v0.5.0-alpha. El límite que queda es L23.
+- [x] **Anulación de facturas** (antes «eventos `issued`/`voided`»): ADR-035, el evento
+      `nucleo.void.v1` y `nucleo void`; `reconcile` la lista en `voided` y la sigue
+      reconciliando. No hay evento `issued`: la emisión ya es el bloque de la factura. Publicado
+      en v0.6.0-alpha (2026-11-26).
 
 ## Fuera de alcance hasta nuevo aviso
 - **Dual-license con texto y precio** — decisión de negocio del dev, no de ingeniería.
