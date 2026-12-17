@@ -561,8 +561,8 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
           veredicto; contador de generación (A-H1/A-H2 = B-H5/B-H6); tests de la interfaz
     - [x] `sync` con una propuesta inválida: no se reproduce, la apertura lo impide (test)
     - [x] G68–G70, enmienda de ADR-036 del 2026-12-10, CHANGELOG, las dos revisiones, README
-    - [ ] Candidata, sin cambiar: PROTOCOL §3.4 no menciona el rechazo de `f05812c5…`
-          (decisión del dev; hoy está en la enmienda de ADR-036)
+    - [x] PROTOCOL §3.4 exige el rechazo de `f05812c5…` (Sprint 50; en el 49 quedó solo en la
+          enmienda de ADR-036)
     - [ ] Candidata: el script de Python de la ADR no aplica las reglas de §3.2 que no son de
           JCS; la ADR lo dice («de una política YA válida»)
 - [ ] **El Sealer PHP rechaza rutas relativas del binario**

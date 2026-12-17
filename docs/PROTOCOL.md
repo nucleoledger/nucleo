@@ -1,6 +1,6 @@
 # Núcleo Protocol Specification
 
-**Version: 0.10-draft (decisions frozen 2026-08-31; leaf rule changed 2026-09-10; policy and signature-block rules made normative 2026-09-12; time resolution fixed at one second 2026-09-13; payload entropy made normative 2026-09-18; implementation-status amendments to §3, §6 and §9 on 2026-10-10, no normative change; erasure event registered in §5.1 on 2026-10-10; erasure authority added to §3.2 and §5.1 on 2026-10-11; retired erasure keys, regularization and the log's ML-DSA-44 key added to §3.2, §3.3 and §5.1 on 2026-10-23; §7 segments declared deferred and not normative in 0.x on 2026-11-13, no normative change elsewhere; void event registered in §5.2 on 2026-11-23 and implemented in v0.6.0-alpha; canonical base64 without whitespace clarified in §3.1 on 2026-11-24, no format change; policy fingerprint added in §3.4 on 2026-12-02, no format change; wire formats stabilize at v1.0)**
+**Version: 0.10-draft (decisions frozen 2026-08-31; leaf rule changed 2026-09-10; policy and signature-block rules made normative 2026-09-12; time resolution fixed at one second 2026-09-13; payload entropy made normative 2026-09-18; implementation-status amendments to §3, §6 and §9 on 2026-10-10, no normative change; erasure event registered in §5.1 on 2026-10-10; erasure authority added to §3.2 and §5.1 on 2026-10-11; retired erasure keys, regularization and the log's ML-DSA-44 key added to §3.2, §3.3 and §5.1 on 2026-10-23; §7 segments declared deferred and not normative in 0.x on 2026-11-13, no normative change elsewhere; void event registered in §5.2 on 2026-11-23 and implemented in v0.6.0-alpha; canonical base64 without whitespace clarified in §3.1 on 2026-11-24, no format change; policy fingerprint added in §3.4 on 2026-12-02, no format change; rejection of the label-only fingerprint as an expected value added to §3.4 on 2026-12-16, no format change; wire formats stabilize at v1.0)**
 
 > **0.10-draft adds a derived value, and no artifact changes a byte**
 > ([ADR-036](adr/ADR-036-huella-de-la-politica.md), accepted 2026-12-02). What it adds: the
@@ -474,6 +474,13 @@ receipt valid before this section stays valid and means the same.
   `0x`) is a usage error, never a mismatch. The set is explicit because "whitespace" differs
   between languages; it covers what copying the grouped value from a PDF brings: line breaks and
   no-break spaces (amended 2026-12-02, ADR-036).
+- **The fingerprint of the label alone.** An implementation MUST also reject, as a usage error
+  and never as a mismatch, a normalized value equal to
+  `f05812c5c4b7a8fd0a33b89af6150015a3440fee0254488cc426369fe877af51`. It is
+  `SHA-256("nucleoledger.com/policy-fingerprint@v1" ‖ 0x0a)`, the label with no policy after it:
+  what a calculation gives when its JCS step failed without saying so, the same for every invalid
+  policy. It is never the fingerprint of a policy. Vectors: `normalizacion.json`,
+  `rejected_label_only` (amended 2026-12-16, ADR-036 amendment of 2026-12-10).
 - **Expected fingerprint.** A verifier MAY accept an expected fingerprint as an input of the
   verification. When it is given and differs from the fingerprint of the policy used, the
   receipt MUST be reported as not valid, with the reason `policy_fingerprint_mismatch`, even if

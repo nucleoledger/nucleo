@@ -446,6 +446,8 @@ De los hallazgos de las revisiones del 2026-12-09 (`docs/revision-externa-modelo
    huella de una política pediría una colisión de SHA-256. Go, TypeScript, PHP y la página lo rechazan
    al normalizar, como error de uso, con un mensaje que dice que es la huella de una política vacía y
    que el cálculo que la dio falló. Está en `normalizacion.json` (`rejected_label_only` y dos casos).
+   Desde el 2026-12-16 (Sprint 50), PROTOCOL §3.4 lo exige: es lo que lee quien implementa un
+   verificador de fuera.
 3. **Sin huella no hay «no coincide».** Con una política inválida no hay huella (decisión 1), así que no
    se comparó nada: el resultado no lleva `policy_fingerprint_mismatch`, y el recibo no vale por la
    política, con su motivo. Puede ser la política del contrato con un miembro de una versión futura del
