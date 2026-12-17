@@ -278,6 +278,10 @@ final class Sealer
         $out = '';
         $err = '';
         $limite = microtime(true) + $this->timeout;
+        // Los fija la lectura que ve terminar al proceso. Definidos aquí para que ningún camino
+        // que se añada al bucle los deje sin valor: -1 es «sin código visto», no un éxito.
+        $codigoVisto = -1;
+        $senal = 0;
         while (true) {
             $out .= (string) stream_get_contents($pipes[1]);
             $err .= (string) stream_get_contents($pipes[2]);
