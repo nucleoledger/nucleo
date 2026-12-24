@@ -283,10 +283,17 @@ Desde `v0.3.0-alpha`, el tag va **firmado** con una clave SSH (`-s` en vez de `-
 [Firmar el tag con una clave SSH](#firmar-el-tag-con-una-clave-ssh)):
 
 ```bash
-git tag -s v0.3.0-alpha -m "v0.3.0-alpha"
-git tag -v v0.3.0-alpha        # código 0 y «Good "git" signature for <tu correo>»
+git tag -s v0.3.0-alpha -m "v0.3.0-alpha" && git tag -v v0.3.0-alpha
+# solo con código 0 y «Good "git" signature for <tu correo>»:
 git push origin v0.3.0-alpha
 ```
+
+**El push, aparte y después de ver la firma.** Si la passphrase de la clave falla, `git tag -s`
+avisa (*incorrect passphrase supplied to decrypt private key*) pero **deja creado un tag sin
+firma**, y las órdenes siguientes de un bloque pegado se ejecutan igual: el `git push` lo sube.
+Pasó con `v0.7.0-alpha` el 2026-12-24 (ver
+[Errores y cómo deshacerlos](#errores-y-cómo-deshacerlos)). El `&&` para en el `git tag -v`,
+que con un tag sin firma dice *no signature found* y sale con 1; el push va en su propia orden.
 
 `v0.1.0-alpha`, `v0.2.0-alpha` y `vsdk-0.2.0-alpha.0` son tags anotados **sin** firma
 (`git tag -a`); lo que está firmado de esos releases son los artefactos.
@@ -406,6 +413,15 @@ Rekor no se borra** —es un log de transparencia y esa es su gracia—, así qu
 quedará constancia de que se firmó algo con ese tag. No es un problema: es
 información honesta. Publica la corrección con un tag nuevo, nunca reutilizando
 el anterior.
+
+**La excepción, cuando no llegó a firmarse nada.** La regla existe por la entrada de Rekor. El
+2026-12-24 se subió un `v0.7.0-alpha` **sin firma** (falló la passphrase; ver [El tag](#el-tag)),
+y su `release.yml` (run 51515003005) se canceló durante «Comprobaciones antes de publicar»,
+antes de goreleaser: sin binarios, sin firma de cosign, sin atestación, sin entrada en Rekor y
+sin borrador. Se borró el tag (local y remoto), se recreó firmado sobre el mismo commit y se
+subió aparte; el release salió del run 51515960957. Antes de reutilizar un nombre, comprueba
+las dos cosas: que el run se paró antes del paso de goreleaser (`gh run view <id>`) y que no hay
+release con ese tag (`gh release view <tag>`).
 
 ---
 
@@ -627,7 +643,7 @@ commit y su fecha—. **Hasta v0.4.0-alpha esas tres `-X` no tenían efecto**: e
 tenía variables con esos nombres, y el enlazador ignora en silencio una `-X` que no
 encuentra. Desde v0.5.0-alpha sí lo tienen —`nucleo version` imprime lo que se le
 pasó—, y para obtener los mismos bytes hay que pasar los mismos valores, que es lo que hace
-la orden de abajo. Con eso, **sí salen los mismos bytes**, y está comprobado con los siete
+la orden de abajo. Con eso, **sí salen los mismos bytes**, y está comprobado con los ocho
 releases publicados, bajando el binario linux/amd64 de la página del release y
 recompilándolo desde su tag con la orden de abajo, tal cual:
 
@@ -640,6 +656,7 @@ recompilándolo desde su tag con la orden de abajo, tal cual:
 | `v0.4.0-alpha` | go1.27.2 | `978156f` | 2026-10-17, ídem, con `GOTOOLCHAIN=go1.27.2`; el primero cuyo Go fija la directiva `toolchain` de `go.mod` del tag |
 | `v0.5.0-alpha` | go1.27.2 | `cdc36c4` | 2026-11-17, ídem, con `GOTOOLCHAIN=go1.27.2` y `-X main.date=2026-11-18T03:01:41Z`; el primero cuyas tres `-X` tienen efecto: el recompilado imprime el mismo `nucleo version` que el publicado (`nucleo 0.5.0-alpha · commit cdc36c4 · 2026-11-18T03:01:41Z · go1.27.2`) |
 | `v0.6.0-alpha` | go1.27.2 | `281d6c2` | 2026-11-26, sobre el binario del release aún en borrador, desde un clon limpio en el sistema de ficheros de Linux, con `GOTOOLCHAIN=go1.27.2` y `-X main.date=2026-11-26T04:52:34Z`: el mismo `nucleo version` (`nucleo 0.6.0-alpha · commit 281d6c2 · 2026-11-26T04:52:34Z · go1.27.2`) |
+| `v0.7.0-alpha` | go1.27.2 | `3f48f47` | 2026-12-24, sobre el binario del release aún en borrador, desde un clon limpio en el sistema de ficheros de Linux, con `GOTOOLCHAIN=go1.27.2` y `-X main.date=2026-12-24T03:25:46Z`: el mismo `nucleo version` (`nucleo 0.7.0-alpha · commit 3f48f47 · 2026-12-24T03:25:46Z · go1.27.2`) |
 
 Y el sha256 del binario linux/amd64, el mismo publicado y recompilado, **entero**: un
 hash abreviado a mano ya se copió mal una vez en esta tabla.
@@ -652,15 +669,17 @@ ebfeb36b7dc471d76c5c815800b9c24b1aad78ee7a0312059c2e59a1201f0d24  v0.3.1-alpha
 9a52a4e73475cf4a23fe0beec82b9dfcece573e26567ea8c7280989d1a82a779  v0.4.0-alpha
 37a7c5b6556a148587bfc149024880dcba140dd5e6cc70b9fa805b8527b441e2  v0.5.0-alpha
 6da0f62fced4b9a010c0c18476e127b3802a1ec86d037e858e955fb7e3f71655  v0.6.0-alpha
+6d4501b694b85598f688d03d683f3bb92d035f7c18c5a8184603fb1e4a3c7a12  v0.7.0-alpha
 ```
 
-En los siete, además, el certificado de la firma lleva la identidad exacta del tag
+En los ocho, además, el certificado de la firma lleva la identidad exacta del tag
 —`…/release.yml@refs/tags/v0.1.0-alpha`, `…@refs/tags/v0.2.0-alpha`,
 `…@refs/tags/v0.3.0-alpha`, `…@refs/tags/v0.3.1-alpha`, `…@refs/tags/v0.4.0-alpha`,
-`…@refs/tags/v0.5.0-alpha` y `…@refs/tags/v0.6.0-alpha`—, y los de los seis últimos declaran en su extensión de Sigstore (OID 1.3.6.1.4.1.57264.1.3) el
+`…@refs/tags/v0.5.0-alpha`, `…@refs/tags/v0.6.0-alpha` y `…@refs/tags/v0.7.0-alpha`—, y los de los siete últimos declaran en su extensión de Sigstore (OID 1.3.6.1.4.1.57264.1.3) el
 commit del tag —`6442b03`, `b417cb4f4f4847571ec86337056002143847c3e8`,
 `523786724d54a730b70405bbfef483b3ed5fe058`, `978156fd39fa8accb7e5aa00e64b0ce83163c8bb`,
-`cdc36c4292a27a524d4706d7d875a2cbcef02cb5` y `281d6c22842840bd5de1f3b6d9a1f469908f0145`—, el mismo que dice el binario en
+`cdc36c4292a27a524d4706d7d875a2cbcef02cb5`, `281d6c22842840bd5de1f3b6d9a1f469908f0145` y
+`3f48f4796b621118b705c6896f4a3c193345fb38`—, el mismo que dice el binario en
 `vcs.revision`. El tag `v0.3.0-alpha` es además el primero **firmado con SSH**: GitHub lo
 da por válido (`verification.verified: true`, firmante `security@nucleoledger.com`).
 
@@ -839,6 +858,7 @@ Y se apunta aquí, con su evidencia:
 | `0.4.0-alpha.0` | `vsdk-0.4.0-alpha.0` | `ec21632` | `latest` y `alpha` | «1 package has a verified registry signature» y «1 package has a verified attestation» | 2026-10-15 |
 | `0.5.0-alpha.0` | `vsdk-0.5.0-alpha.0` | `a4ca446` | `latest` y `alpha` | «1 package has a verified registry signature» y «1 package has a verified attestation»; el tarball trae `LICENSE`, `README.md`, `package.json` y `dist/`, nada más; **reconstruido byte a byte**: `git archive vsdk-0.5.0-alpha.0` extraído en el sistema de ficheros de Linux, `npm ci && npm pack` (Node 22, el de `.nvmrc`) da el sha1 del registro, `767ac56e948f509aefee944ef1244ad784a99327`, y `diff -r` contra su tarball sale vacío | 2026-11-17 (registro: 2026-11-18T02:46Z) |
 | `0.6.0-alpha.0` | `vsdk-0.6.0-alpha.0` | `e28156d` | `latest` y `alpha` | «1 package has a verified registry signature» y «1 package has a verified attestation», en un directorio limpio; el tarball trae `LICENSE`, `README.md`, `package.json` y `dist/`, nada más; **reconstruido byte a byte**: `git archive vsdk-0.6.0-alpha.0` extraído en el sistema de ficheros de Linux, `npm ci && npm pack` (Node 22, el de `.nvmrc`) da el sha1 del registro, `a5061161f43a855d9781dc630fe7fe30c1b01ae9`, y `diff -r` contra su tarball sale vacío. El `npm pack` hecho en `/mnt/c` daba otro sha1 (`5d8afaa9…`): por eso se reconstruye fuera | 2026-11-25 (registro: 2026-11-26T04:15Z) |
+| `0.7.0-alpha.0` | `vsdk-0.7.0-alpha.0` | `e5177d5` | `latest` y `alpha` (`alpha` movida a mano, con la 2FA) | «1 package has a verified registry signature» y «1 package has a verified attestation», en un directorio limpio; el tarball trae `LICENSE`, `README.md`, `package.json` y `dist/`, nada más; **reconstruido byte a byte** desde `git archive vsdk-0.7.0-alpha.0` en el sistema de ficheros de Linux: el sha1 del registro, `d89d1c112f7cf2b60bf4791da52b05ab77a439f9`, `diff -r` vacío y `gitHead` el commit del tag; un recibo del binario de v0.7.0-alpha verifica con el paquete del registro | 2026-12-24 (registro: 2026-12-24T03:04Z) |
 
 ### Si el workflow falla
 
