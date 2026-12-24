@@ -43,21 +43,21 @@ amd64 and arm64. Modules linked, per `go list -deps` for each platform:
 
 | module | version | license | platforms where it is linked |
 |---|---|---|---|
-| Go standard library and runtime | go1.27.1 at release time | BSD-3-Clause | the six |
-| github.com/dustin/go-humanize | v1.0.1 | MIT | the six |
+| Go standard library and runtime | go1.27.2 at release time | BSD-3-Clause | the six |
+| github.com/dustin/go-humanize | v1.1.0 | MIT | the six |
 | github.com/google/uuid | v1.6.0 | BSD-3-Clause | linux/amd64, linux/arm64, darwin/amd64, darwin/arm64 |
 | github.com/mattn/go-isatty | v0.0.24 | MIT | darwin/amd64, darwin/arm64, windows/amd64, windows/arm64 |
-| github.com/ncruces/go-strftime | v1.0.0 | MIT | darwin/amd64, darwin/arm64, windows/amd64, windows/arm64 |
+| github.com/ncruces/go-strftime | v1.1.0 | MIT | darwin/amd64, darwin/arm64, windows/amd64, windows/arm64 |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause | the six |
 | github.com/shurlinet/go-slip39 | v0.1.0 | MIT | the six |
-| golang.org/x/crypto | v0.56.0 | BSD-3-Clause | the six |
-| golang.org/x/mod | v0.40.0 | BSD-3-Clause | the six |
-| golang.org/x/sys | v0.47.0 | BSD-3-Clause | the six |
-| golang.org/x/term | v0.45.0 | BSD-3-Clause | the six |
-| modernc.org/libc | v1.75.6 | BSD-3-Clause (+ its third-party notices: Go, BSD-3-Clause; musl, MIT) | the six |
+| golang.org/x/crypto | v0.59.0 | BSD-3-Clause | the six |
+| golang.org/x/mod | v0.43.0 | BSD-3-Clause | the six |
+| golang.org/x/sys | v0.50.0 | BSD-3-Clause | the six |
+| golang.org/x/term | v0.48.0 | BSD-3-Clause | the six |
+| modernc.org/libc | v1.80.1 | BSD-3-Clause (+ its third-party notices: Go, BSD-3-Clause; musl, MIT) | the six |
 | modernc.org/mathutil | v1.7.1 | BSD-3-Clause | the six |
 | modernc.org/memory | v1.12.1 | BSD-3-Clause (+ code from Go and mmap-go, both BSD-3-Clause) | the six |
-| modernc.org/sqlite | v1.58.0 | BSD-3-Clause (+ SQLite, public domain) | the six |
+| modernc.org/sqlite | v1.63.0 | BSD-3-Clause (+ SQLite, public domain) | the six |
 
 Present in go.mod or go.sum but NOT linked into the binary on any of the six
 platforms: the rest of the module graph (build tooling of modernc.org, such as
@@ -104,14 +104,14 @@ Depends only on @nucleoledger/verify (Núcleo itself, AGPL-3.0-or-later).
 2.1  sdk/ts development dependencies
 -------------------------------------
 
-Direct: esbuild 0.25.0 (MIT), typescript 5.7.3 (Apache-2.0), vitest 5.0.1 (MIT).
-The whole installed tree, read from package-lock.json and, where the lockfile
-has no license field, from each installed package.json or from the npm registry:
+Direct: esbuild 0.28.2 (MIT), typescript 7.0.2 (Apache-2.0), vitest 5.1.2 (MIT).
+The whole installed tree, read from package-lock.json (updated 2026-12-23):
 
-    MIT            107 packages (includes the 25 platform binaries of esbuild)
-    Apache-2.0       2 packages  typescript 5.7.3, expect-type 1.4.0
-    ISC              2 packages  picocolors 1.1.1, siginfo 2.0.0
-    BSD-3-Clause     1 package   source-map-js 1.2.1
+    MIT             80 packages (includes the 26 platform binaries of esbuild)
+    Apache-2.0      22 packages  typescript 7.0.2 and its 20 platform binaries
+                                 (@typescript/typescript-*), expect-type 1.4.0
+    ISC              1 package   picocolors 1.1.1
+    BSD-3-Clause     1 package   source-map-js 1.3.0
 
 None of them is copyleft, and none is in the published package.
 
@@ -184,11 +184,11 @@ Verbatim, from the module cache. Where several components carry exactly the
 same text, it is reproduced once with the list of components it covers.
 
 ---------------------------------------------------------------------
-Go standard library and runtime (go1.27.1)
-golang.org/x/crypto v0.56.0 — LICENSE
-golang.org/x/mod v0.40.0 — LICENSE
-golang.org/x/sys v0.47.0 — LICENSE
-golang.org/x/term v0.45.0 — LICENSE
+Go standard library and runtime (go1.27.2)
+golang.org/x/crypto v0.59.0 — LICENSE
+golang.org/x/mod v0.43.0 — LICENSE
+golang.org/x/sys v0.50.0 — LICENSE
+golang.org/x/term v0.48.0 — LICENSE
 ---------------------------------------------------------------------
 
 Copyright 2009 The Go Authors.
@@ -220,7 +220,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---------------------------------------------------------------------
-github.com/dustin/go-humanize v1.0.1 — LICENSE
+github.com/dustin/go-humanize v1.1.0 — LICENSE
 ---------------------------------------------------------------------
 
 Copyright (c) 2005-2008  Dustin Sallings <dustin@spy.net>
@@ -292,7 +292,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---------------------------------------------------------------------
-github.com/ncruces/go-strftime v1.0.0 — LICENSE
+github.com/ncruces/go-strftime v1.1.0 — LICENSE
 ---------------------------------------------------------------------
 
 MIT License
@@ -376,7 +376,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---------------------------------------------------------------------
-modernc.org/libc v1.75.6 — LICENSE
+modernc.org/libc v1.80.1 — LICENSE
 ---------------------------------------------------------------------
 
 Copyright (c) 2017 The Libc Authors. All rights reserved.
@@ -408,7 +408,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---------------------------------------------------------------------
-modernc.org/libc v1.75.6 — LICENSE-3RD-PARTY.md
+modernc.org/libc v1.80.1 — LICENSE-3RD-PARTY.md
 ---------------------------------------------------------------------
 
 # Third-Party Software Notices
@@ -843,7 +843,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---------------------------------------------------------------------
-modernc.org/sqlite v1.58.0 — LICENSE
+modernc.org/sqlite v1.63.0 — LICENSE
 ---------------------------------------------------------------------
 
 Copyright (c) 2017 The Sqlite Authors. All rights reserved.
@@ -874,7 +874,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---------------------------------------------------------------------
-modernc.org/sqlite v1.58.0 — LICENSE-SQLITE
+modernc.org/sqlite v1.63.0 — LICENSE-SQLITE
 ---------------------------------------------------------------------
 
 SQLite Is Public Domain
