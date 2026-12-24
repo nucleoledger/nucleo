@@ -8,7 +8,7 @@
     "valida": "node valida.mjs --autoprueba && node valida.mjs ../../docs/ARQUITECTURA.md ../../README.md"
   },
   "devDependencies": {
-    "jsdom": "31.0.1",
-    "mermaid": "12.4.0"
+    "jsdom": "31.3.0",
+    "mermaid": "12.4.1"
   }
 }
