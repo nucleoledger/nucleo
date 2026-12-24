@@ -440,6 +440,25 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
 - [x] La fecha del CHANGELOG se queda en la del commit etiquetado (2026-11-25): `1a44ead` la
       cambió en main y se revirtió
 
+## Cierre de v0.7.0-alpha (lo hace el dev)
+- [x] El SDK 0.7.0-alpha.0: tag `vsdk-0.7.0-alpha.0` firmado con SSH sobre `e5177d5`, publicado
+      por el CI (run 51496985813) el 2026-12-24; reconstruido byte a byte (sha1 `d89d1c11…`),
+      `npm audit signatures` en verde
+- [ ] `npm dist-tag add @nucleoledger/verify@0.7.0-alpha.0 alpha` (pide la 2FA del dev)
+- [x] Preparación (Sprint 50, etapa B): el ejemplo en el SDK 0.7, los ensayos desde v0.6.0-alpha
+      y v0.5.0-alpha y el de la anulación en verde, CHANGELOG `[0.7.0-alpha]`, README y PROTOCOL
+      sin «unreleased», ADR-036 «publicada en v0.7.0-alpha», notas con su PENDIENTE
+- [ ] Etiquetar `v0.7.0-alpha` (firmado con SSH) y hacer push; el release lo crea el CI
+- [ ] Verificar el release (las dos recetas de cosign, sha256, la procedencia SLSA, `nucleo
+      version`), recompilar linux/amd64 desde el tag, probar el binario descargado (SDK 0.7 de
+      npm, `verify-receipt` con `--expect-fingerprint` buena y mala, `void`, `reconcile`), y
+      completar la línea PENDIENTE de `docs/releases/v0.7.0-alpha.md` y la tabla de RELEASING
+- [ ] Aplicar las notas (`gh release edit v0.7.0-alpha --notes-file
+      docs/releases/v0.7.0-alpha.md`) y publicar el borrador como pre-release
+- [ ] La fecha del CHANGELOG se queda en la del commit etiquetado (2026-12-23)
+- [ ] Después del release: la PR #13 de Dependabot (sqlite 1.64.0, x/crypto 0.61), mejor ya
+      con sqlite 1.64.1 o posterior y el ensayo de actualización
+
 ## Mantenimiento
 - [x] **Acciones con Node 24 en `release.yml`, y la cadena de suministro de los workflows**
       (Sprint 43): las 34 `uses:` fijadas por SHA; goreleaser-action v7.3.0, cosign-installer
