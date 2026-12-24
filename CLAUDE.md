@@ -6,7 +6,7 @@
 - **Producto:** binario CLI `nucleo` (implementado: init/seal/status/verify/receipt/reconcile/sync/witness/backup/restore, códigos de salida 0/1/2/3) + SDK TypeScript publicado en `sdk/ts` (`@nucleoledger/verify`) + SDK de PHP en `sdk/php` (verificador NATIVO, sellador ENVOLTORIO del binario; ADR-021). El daemon `nucleod` sigue sin existir y no está planificado para v1.
 - **Sin Docker, sin base de datos externa, sin migraciones**: SQLite embebido (pure-Go, `modernc.org/sqlite`) append-only, con WAL y `synchronous=FULL`. Implementado en `internal/store`.
 - **Sin despliegue**: esto es un producto de software (releases firmados con goreleaser + cosign keyless; ver `.goreleaser.yaml` y `docs/RELEASING.md`). Nunca hay servidores que tocar.
-- **Criptografía fijada por `docs/PROTOCOL.md`** (normativo): JCS RFC 8785, Ed25519 sobre digest SHA-256, Merkle RFC 6962/9162, C2SP (checkpoint/cosignature/witness/proof/tiles), XChaCha20-Poly1305 + Argon2id, SLIP-0039, VRF vrf-r255.
+- **Criptografía fijada por `docs/PROTOCOL.md`** (normativo): JCS RFC 8785, Ed25519 sobre digest SHA-256, Merkle RFC 6962/9162, C2SP (checkpoint/cosignature/witness/proof/tiles), XChaCha20-Poly1305 + Argon2id, SLIP-0039. Compromisos HMAC-SHA-256 por tenant (el VRF, rechazado: ADR-012).
 
 # 📁 PROJECT STRUCTURE MAP
 ```
