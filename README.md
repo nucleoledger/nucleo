@@ -71,7 +71,7 @@ What this does **not** cover is listed, with numbers, in [GARANTIAS](docs/GARANT
 
 ## Status
 
-**v0.6.0-alpha.** Alpha software: **no professional security audit has been performed,
+**v0.7.0-alpha.** Alpha software: **no professional security audit has been performed,
 and nobody runs it in production.** Every review listed below was an adversarial review by
 AI models — seventeen rounds, counted under [Security & audits](#security--audits) — not by a
 security firm.
@@ -99,13 +99,14 @@ What this alpha has behind it, each item checked rather than claimed:
 - **Artifacts you can check**: releases signed keyless with cosign, with a SLSA
   provenance attestation; `@nucleoledger/verify` published from CI with npm provenance
   (`npm audit signatures`); and the published linux/amd64 binary of every release up to
-  `v0.5.0-alpha` rebuilt from its tag **byte for byte**
+  `v0.6.0-alpha` rebuilt from its tag **byte for byte**
   ([how, and the table](docs/RELEASING.md#compilar-desde-el-código)).
 
 What is still missing: that audit, any production use, a witness operated by someone other
 than the issuer, an adversarial round on the 0.5 work —the erasure-key rotation, regularization
 and the ML-DSA-44 check; the fifteenth round, on 2026-11-25, covered the 0.6 work, the void
-event and canonical base64—, and the other half of the success
+event and canonical base64, and the sixteenth and seventeenth, on 2026-12-09, the 0.7 work, the
+policy fingerprint—, and the other half of the success
 criterion below — a developer from outside the project, timed. The mechanical path, from
 a clean clone to a verified receipt, measures about half a minute; the comprehension part
 cannot be clocked by whoever wrote the example.

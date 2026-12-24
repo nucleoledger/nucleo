@@ -246,7 +246,7 @@ callarse: una compuerta que no distingue "coinciden" de "no se comprobó" no es 
 compuerta. Y con `NUCLEO_DIFERENCIAL_EXIGE_PHP=1` la ausencia deja de ser un aviso y
 pasa a ser un fallo — es lo que pone el CI, donde el tercer verificador no es opcional.
 
-## La huella de la política (sin publicar todavía)
+## La huella de la política (desde v0.7.0-alpha)
 
 La política te tiene que llegar por un canal que el emisor no pueda cambiar después, y lo que
 se compara es su **huella**
@@ -268,6 +268,9 @@ $r->reasons[0];          // 'policy_fingerprint_mismatch' si no coincide
 La huella esperada se acepta como se copia de un PDF: con espacios, tabuladores, saltos de
 línea y espacios no separables (U+00A0, U+202F) entre las cifras, en mayúsculas o minúsculas;
 cualquier otra cosa deja el recibo inválido con un motivo que lo dice (`verify` no lanza).
+Lo mismo con `f05812c5…77af51`, el SHA-256 de la etiqueta sola: es lo que da un cálculo cuya JCS
+falló, nunca la huella de una política. Con una política inválida no hay huella
+(`policyFingerprint` es `null`) ni «no coincide»: `reasons` dice qué le pasa a la política.
 
 ## La firma post-cuántica del log: `logMLDSA`
 

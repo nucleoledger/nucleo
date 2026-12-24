@@ -1,6 +1,12 @@
 # TODO.md — Backlog atómico
 
-Estado: **`v0.6.0-alpha`** **publicada** como pre-release el 2026-11-26 (06:12:26 UTC)
+Estado: **`v0.7.0-alpha`** preparada para etiquetar (Sprints 45 a 50): la huella de la política
+(ADR-036, PROTOCOL 0.10-draft §3.4) y el `Sealer` de PHP en Linux y macOS con PHP 8.1 y 8.2.
+`@nucleoledger/verify@0.7.0-alpha.0` **publicado** en npm con procedencia el 2026-12-24 (03:04 UTC;
+tag `vsdk-0.7.0-alpha.0`, commit `e5177d5`; reconstruido byte a byte, sha1 `d89d1c11…`), y el
+ejemplo lo fija. Los ensayos de actualización desde v0.6.0-alpha y v0.5.0-alpha, y el de la
+anulación, en verde. Falta el tag `v0.7.0-alpha` y verificar el release (Sprint 50, etapas B y C).
+Antes, **`v0.6.0-alpha`** **publicada** como pre-release el 2026-11-26 (06:12:26 UTC)
 (tag firmado con SSH, commit `281d6c2`; Sprints 36 a 42): el release lo creó el CI (run
 45763694062), y ese día se verificó desde un directorio limpio —cosign con las dos recetas y
 con la identidad de v0.5.0-alpha rechazada, sha256, procedencia SLSA, el commit en el

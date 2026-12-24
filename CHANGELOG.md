@@ -11,6 +11,63 @@ codes, and any golden test vector in `testdata/vectors/`.
 
 ## [Unreleased]
 
+## [0.7.0-alpha] — 2026-12-23
+
+### What this version is
+
+**The policy now has a fingerprint, so the counterparty can check it is the right one**
+([ADR-036](docs/adr/ADR-036-huella-de-la-politica.md), PROTOCOL **0.10-draft** §3.4). The
+protocol always required the policy to arrive through an authenticated channel; now there is a
+practical one: 64 hex digits the issuer puts in a contract annex signed with their electronic
+signature, and the counterparty pins in their verifier. With a pinned fingerprint that does not
+match, a receipt is not valid, even if every signature verifies. Go, TypeScript, PHP and the
+web page compute it byte for byte the same. No block, leaf, checkpoint, receipt or policy
+changes a byte.
+
+**And the PHP SDK's `Sealer` works on Linux and macOS with PHP 8.1 and 8.2**: since
+v0.2.0-alpha every operation there threw an error although the record had been sealed (see
+Fixed). It was found by running the PHP suite on the minimum version in CI, not by any review.
+The PHP SDK now says, and CI checks, that it needs PHP 8.1.
+
+**Three external review rounds covered this work**: one on 2026-12-07, cut short by its model
+provider, whose one lead was confirmed and fixed (each verification now takes one immutable
+snapshot of the policy, G71), and two on 2026-12-09
+([A](docs/revision-externa-modelo-2026-12-09-a.md), [B](docs/revision-externa-modelo-2026-12-09-b.md)),
+whose findings —two flaws of the verification page, JCS escapes missing from the vectors, a
+recipe that hashed the label alone for an invalid policy, and smaller differences between the
+CLI and the SDKs— are all fixed below. Sprints 45 to 50.
+
+### Upgrading from 0.6.0-alpha
+
+**Nothing to migrate: not the ledger, the vault, the witness memory or the policy.** Rehearsed
+with the published v0.6.0-alpha binary (sha256 `6da0f62f…`, its `checksums.txt` verified with
+cosign before downloading it) and the code of this version, with
+[`scripts/ensayo-actualizacion.sh`](scripts/ensayo-actualizacion.sh), which now starts from
+v0.6.0-alpha by default: a ledger, a witness memory and a policy made with v0.6.0-alpha open
+with this version —`status` gives `verified`, `verify --full` passes, sealing and `sync` against
+the same witness memory continue—, an erasure is authorized and reconciled, the old receipt gives
+`logMLDSA: "verified"` with `nucleo verify-receipt`, and an invoice the old binary sealed is
+voided and reconciled under `voided`. Six receipts —old, new, after the erasure, the erasure
+event, the invoice and its void— verify with `@nucleoledger/verify@0.6.0-alpha.0` and with
+0.7.0-alpha.0, both the HEAD's build and the package from the registry. The same rehearsal from
+v0.5.0-alpha, and `scripts/ensayo-anulacion-compat.sh`, are green too.
+
+What you may notice:
+
+- **Your policy has a fingerprint now**: `nucleo policy fingerprint --policy-file P`. Nothing
+  forces you to use it, but it is the way to give the counterparty a policy it can check.
+- **`sync --json` and `reconcile --json` gain `policy_fingerprint`** (and `sync`,
+  `policy_file_fingerprint` when its proposal differs from your file), and `verify-receipt`
+  gains `policyFingerprint`; the PHP SDK and the example's contract ignore unknown fields, as
+  `docs/CLI-JSON.md` requires.
+- **PHP SDK: PHP 8.1 is the minimum**, which the code already needed since v0.2.0-alpha, and the
+  properties of `Nucleo\Policy` are `readonly` (see Changed). On Linux or macOS with PHP 8.1 or
+  8.2, **update**: see the first entry of Fixed.
+- **TypeScript SDK: a policy cannot be changed after reading it** (see Changed). Receipts and
+  policies verify exactly as with 0.6.0-alpha.0, which also verifies every receipt of this
+  version; to use the fingerprint you need 0.7.0-alpha.0.
+
+
 ### Added
 
 - **The policy fingerprint** ([ADR-036](docs/adr/ADR-036-huella-de-la-politica.md), PROTOCOL
@@ -34,8 +91,10 @@ codes, and any golden test vector in `testdata/vectors/`.
     anything else is a usage error (exit 1).
   - **SDK `@nucleoledger/verify`**: `policyFingerprint(text)`, `normalizeFingerprint`,
     `groupFingerprint`, `policyCanonical`, the `policyFingerprint` field of the result and the
-    `expectedPolicyFingerprint` option of `verifyReceipt`, with the same reason. **The next SDK
-    is a minor version** (new exports and a new result field; nothing removed).
+    `expectedPolicyFingerprint` option of `verifyReceipt`, with the same reason. **SDK
+    0.7.0-alpha.0, already published** (tag `vsdk-0.7.0-alpha.0`, commit `e5177d5`, with npm
+    provenance; rebuilt byte for byte from the tag, sha1 `d89d1c11…`): a minor version, new
+    exports and a new result field, nothing removed.
   - **PHP SDK**: `Policy::fingerprint`, `Policy::normalizeFingerprint`, the field in `Result`
     and the same option in `Verifier::verify`.
   - **The verification page** shows the fingerprint next to the verdict, also when the receipt
@@ -68,6 +127,11 @@ codes, and any golden test vector in `testdata/vectors/`.
 
 ### Changed
 
+- **PROTOCOL §5 no longer prescribes a VRF commitment**, and ADR-012 (the VRF library) is
+  **rejected** (2026-12-16): a VRF gives third-party verifiability, not privacy —whoever holds
+  the proof can test candidate values, and a cédula is guessed in minutes (L15)—. The commitment
+  is HMAC-SHA-256 with a per-tenant key, as it always was in the code; the VRF was never
+  implemented, so no format changes.
 - **SDK `@nucleoledger/verify`: policies are immutable.** The `Policy` returned by
   `parsePolicyText` and `validatePolicy` is deep-frozen (the object, `witnesses` and
   `retiredErasureKeys`), and the `Policy` interface has `readonly` properties: assigning to one
@@ -76,7 +140,7 @@ codes, and any golden test vector in `testdata/vectors/`.
   policy, make a new one (`{...p, quorum: 2}`), which has its own fingerprint.
 - **PHP SDK: the properties of `Nucleo\Policy` are `readonly`.** Writing any of them, or
   appending to `$policy->witnesses`, throws `Error`. Read another policy instead.
-- **The next SDK `@nucleoledger/verify` is compiled with TypeScript 7** (7.0.2, the native
+- **SDK `@nucleoledger/verify` 0.7.0-alpha.0 is compiled with TypeScript 7** (7.0.2, the native
   compiler; 0.6.0-alpha.0 was compiled with 5.7.3). Nothing in the package changes because of
   it: `tsc -p tsconfig.json` with 5.7.3 and with 7.0.2 gives a byte-identical `dist/`, all 22
   files, JavaScript and `.d.ts`. The browser bundle (`web/verify/nucleo-verify.js`) is now built
@@ -1656,7 +1720,8 @@ First tagged version. The success criterion of the project
 - Witness cosignatures are Ed25519, not ML-DSA-44, which `tlog-witness` states as
   a SHOULD.
 
-[Unreleased]: https://github.com/nucleoledger/nucleo/compare/v0.6.0-alpha...HEAD
+[Unreleased]: https://github.com/nucleoledger/nucleo/compare/v0.7.0-alpha...HEAD
+[0.7.0-alpha]: https://github.com/nucleoledger/nucleo/compare/v0.6.0-alpha...v0.7.0-alpha
 [0.6.0-alpha]: https://github.com/nucleoledger/nucleo/compare/v0.5.0-alpha...v0.6.0-alpha
 [0.5.0-alpha]: https://github.com/nucleoledger/nucleo/compare/v0.4.0-alpha...v0.5.0-alpha
 [0.4.0-alpha]: https://github.com/nucleoledger/nucleo/compare/v0.3.1-alpha...v0.4.0-alpha

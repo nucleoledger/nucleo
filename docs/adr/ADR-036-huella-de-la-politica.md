@@ -2,7 +2,7 @@
 
 **Estado:** ACEPTADA el 2026-12-02 por el dev (Sprint 46), con las decisiones de «Aceptación», al
 final; vectores en `testdata/vectors/policy-fingerprint/`; **implementada en el Sprint 47**
-(2026-12-03, sin publicar): Go (`internal/policy/huella.go`, `nucleo policy`, `sync`,
+(2026-12-03) y **publicada en v0.7.0-alpha** (el SDK, en `@nucleoledger/verify` 0.7.0-alpha.0): Go (`internal/policy/huella.go`, `nucleo policy`, `sync`,
 `reconcile`, `verify-receipt --expect-fingerprint`), los SDK de TypeScript y PHP y la página, con
 el diferencial comparando la huella (GARANTIAS G68–G70); con la enmienda del 2026-12-09 (Sprint
 48), una sola instantánea de la política por verificación (G71); y con la del 2026-12-10 (Sprint 49), la

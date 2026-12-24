@@ -76,8 +76,9 @@ de PROTOCOL §3.1 sea operable; y la huella esperada en la verificación. PROTOC
 normativa, sin cambio de cable. Y `ci.yml`, sin tags. **Implementada en el Sprint 47**: Go
 (`nucleo policy`, `sync`, `reconcile`, `verify-receipt --expect-fingerprint`), los SDK de
 TypeScript y PHP y la página, con el diferencial comparando la huella byte a byte (G68–G70).
-Lo siguiente es **publicar**, cuando el dev lo decida: el SDK —una versión menor— antes que el
-binario v0.7.0-alpha. Cuando el dev lo decida, el `Sealer` de PHP envuelve `void`.
+Con las enmiendas de los Sprints 48 y 49, de tres rondas adversariales. **Publicándose en el
+Sprint 50**: el SDK `@nucleoledger/verify@0.7.0-alpha.0` ya está en npm (2026-12-24, reconstruido
+byte a byte); falta el binario v0.7.0-alpha. ADR-012 (VRF), **rechazada** el 2026-12-16. Cuando el dev lo decida, el `Sealer` de PHP envuelve `void`.
 
 El detalle de lo hecho entre `v0.1.0-alpha` y aquí —Sprints 7 a 14: seis rondas
 adversariales (la revisión del 2026-09-10, las tres auditorías del 2026-09-12 y las revisiones

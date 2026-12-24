@@ -8,9 +8,10 @@
 > policy document, so that the authenticated channel §3.1 requires is workable; and one optional
 > verification input, the expected fingerprint, with its rejection reason. What does not change:
 > no block, leaf, root, checkpoint, receipt or policy changes a byte, and every policy and receipt
-> valid under 0.9-draft is valid under 0.10-draft and means the same. **Implemented** on
-> `main` (Sprint 47) in the CLI, the TypeScript and PHP SDKs and the static verifier, for the
-> next release; v0.6.0-alpha and earlier follow 0.9-draft and simply do not show a fingerprint.
+> valid under 0.9-draft is valid under 0.10-draft and means the same. **Implemented**
+> in the CLI, the TypeScript and PHP SDKs and the static verifier, and **released in
+> v0.7.0-alpha** (SDK `@nucleoledger/verify` 0.7.0-alpha.0); v0.6.0-alpha and earlier follow
+> 0.9-draft and simply do not show a fingerprint.
 
 > **0.9-draft registers one event, and no artifact changes a byte**
 > ([ADR-035](adr/ADR-035-anulacion-de-facturas.md), accepted 2026-11-23). What it adds: the void
