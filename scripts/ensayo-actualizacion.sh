@@ -27,8 +27,8 @@
 # etiquetar». No entra en scripts/compuerta.sh porque necesita red: descarga el release
 # de GitHub y el SDK de npm.
 #
-#   ./scripts/ensayo-actualizacion.sh                 # desde v0.5.0-alpha, con el SDK 0.5.0-alpha.0
-#   NUCLEO_ENSAYO_SDK=0.4.0-alpha.0 ./scripts/ensayo-actualizacion.sh v0.4.0-alpha
+#   ./scripts/ensayo-actualizacion.sh                 # desde v0.6.0-alpha, con el SDK 0.6.0-alpha.0
+#   NUCLEO_ENSAYO_SDK=0.5.0-alpha.0 ./scripts/ensayo-actualizacion.sh v0.5.0-alpha
 #                                                     # desde otra versión, con el SDK de npm
 #                                                     # que la acompañaba
 #
@@ -54,8 +54,8 @@
 # ejecuta nada de lo descargado.
 set -euo pipefail
 
-VERSION="${1:-v0.5.0-alpha}"
-SDK_VIEJO="${NUCLEO_ENSAYO_SDK:-0.5.0-alpha.0}"
+VERSION="${1:-v0.6.0-alpha}"
+SDK_VIEJO="${NUCLEO_ENSAYO_SDK:-0.6.0-alpha.0}"
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO=https://github.com/nucleoledger/nucleo
 
