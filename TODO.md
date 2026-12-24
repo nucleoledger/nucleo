@@ -1,11 +1,12 @@
 # TODO.md — Backlog atómico
 
-Estado: **`v0.7.0-alpha`** preparada para etiquetar (Sprints 45 a 50): la huella de la política
+Estado: **`v0.7.0-alpha`** **publicada** como pre-release el 2026-12-24 (12:35:12 UTC; tag firmado sobre
+`3f48f47`, binario linux/amd64 recompilado byte a byte, `6d4501b6…`) (Sprints 45 a 50): la huella de la política
 (ADR-036, PROTOCOL 0.10-draft §3.4) y el `Sealer` de PHP en Linux y macOS con PHP 8.1 y 8.2.
 `@nucleoledger/verify@0.7.0-alpha.0` **publicado** en npm con procedencia el 2026-12-24 (03:04 UTC;
 tag `vsdk-0.7.0-alpha.0`, commit `e5177d5`; reconstruido byte a byte, sha1 `d89d1c11…`), y el
 ejemplo lo fija. Los ensayos de actualización desde v0.6.0-alpha y v0.5.0-alpha, y el de la
-anulación, en verde. Falta el tag `v0.7.0-alpha` y verificar el release (Sprint 50, etapas B y C).
+anulación, en verde.
 Antes, **`v0.6.0-alpha`** **publicada** como pre-release el 2026-11-26 (06:12:26 UTC)
 (tag firmado con SSH, commit `281d6c2`; Sprints 36 a 42): el release lo creó el CI (run
 45763694062), y ese día se verificó desde un directorio limpio —cosign con las dos recetas y
@@ -457,9 +458,10 @@ es el detalle; aquí, un sprint por paso, cada uno con la compuerta en verde.
       npm, `verify-receipt` con `--expect-fingerprint` buena y mala, `void`, `reconcile`), y
       completar la línea PENDIENTE de `docs/releases/v0.7.0-alpha.md` y la tabla de RELEASING:
       2026-12-24, todo en verde; binario linux/amd64 `6d4501b6…` byte a byte
-- [ ] Aplicar las notas (`gh release edit v0.7.0-alpha --notes-file
-      docs/releases/v0.7.0-alpha.md`) y publicar el borrador como pre-release
-- [ ] La fecha del CHANGELOG se queda en la del commit etiquetado (2026-12-23)
+- [x] Aplicar las notas (`gh release edit v0.7.0-alpha --notes-file
+      docs/releases/v0.7.0-alpha.md`) y publicar el borrador como pre-release: 2026-12-24 12:35:12 UTC;
+      el release público verifica con cosign y da el mismo sha256 que el borrador
+- [x] La fecha del CHANGELOG se queda en la del commit etiquetado (2026-12-23)
 - [ ] Después del release: la PR #13 de Dependabot (sqlite 1.64.0, x/crypto 0.61), mejor ya
       con sqlite 1.64.1 o posterior y el ensayo de actualización. Mirada el 2026-12-24: su CI en
       verde en las tres plataformas; 1.64.1 aún no existe en el proxy; el «context canceled» de
