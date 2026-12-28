@@ -416,7 +416,7 @@ jobs:
       # parchear la imagen a mano deja el job a merced de lo que traiga el runner ese mes.
       # setup-php instala la versión y las extensiones que se le piden, siempre las
       # mismas. Es una acción de terceros y se fija por eso en su tag mayor.
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.3'
           extensions: sodium
@@ -473,7 +473,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.1'
           extensions: sodium
@@ -636,7 +636,7 @@ jobs:
           tiene=$(go env GOVERSION)
           echo "go.mod: $quiere · instalado: $tiene"
           [ -n "$quiere" ] && [ "$quiere" = "$tiene" ]
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.14.0
       # Segunda pasada con el tag, para que el código de los ganchos de prueba
